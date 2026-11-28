@@ -1,0 +1,66 @@
+name: Build & Publish Windows Desktop App (.exe)
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'GitHub Release Tag to attach Windows .exe assets'
+        required: true
+        default: 'v1.1.0'
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows-exe:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run quality, unit tests & OWASP security audit
+        run: |
+          npm run lint
+          npm test
+          npm run security:audit
+
+      - name: Build single-file offline HTML & Windows Portable .exe
+        run: |
+          npm run build:singlefile
+          npm run desktop:win
+
+      - name: Prepare clean release assets
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path release -Filter "*.exe" | Select-Object -First 1
+          if (-not $exe) { throw "Windows .exe not found in release/" }
+          Copy-Item $exe.FullName -Destination "release/Tactics-Codex-Windows-Portable-x64.exe" -Force
+          Copy-Item "dist-single/index.html" -Destination "release/Tactics-Codex-Offline-SingleFile.html" -Force
+          Get-ChildItem release/Tactics-Codex-*
+
+      - name: Upload Windows .exe & Offline HTML to GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.release_tag || github.ref_name }}
+        run: |
+          gh release view "$env:TAG" *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create "$env:TAG" --title "星軌攻略中樞 Tactics Codex $env:TAG" --notes "自動建置 Windows 64-bit 免安裝桌面程式 (.exe) 與單檔離線版 (.html)。"
+          }
+          gh release upload "$env:TAG" `
+            "release/Tactics-Codex-Windows-Portable-x64.exe#Windows 免安裝桌面程式 (.exe, x64)" `
+            "release/Tactics-Codex-Offline-SingleFile.html#單檔離線瀏覽器版 (.html)" `
+            --clobber
