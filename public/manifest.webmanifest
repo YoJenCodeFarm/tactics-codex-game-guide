@@ -1,0 +1,18 @@
+{
+  "name": "星軌攻略中樞 · Tactics Codex",
+  "short_name": "星軌攻略中樞",
+  "description": "《星之拯救者》、《雷索納斯》、《第七史詩》底層公式、PvE/PvP 攻略與個人角色裝備庫 PWA",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#101318",
+  "theme_color": "#101318",
+  "lang": "zh-Hant",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

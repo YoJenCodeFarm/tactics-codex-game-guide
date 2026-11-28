@@ -1,0 +1,30 @@
+{
+  "format": "tactics-codex-fribbels-v1",
+  "game": "star-savior",
+  "units": [
+    {
+      "name": "阿莫拉",
+      "stars": 2,
+      "maxed": false,
+      "starArchive": "星辰檔案 S+（攻爆貫穿）",
+      "gearSet": "破滅 + 暴率套",
+      "atk": 3680,
+      "spd": 112,
+      "critRate": 96,
+      "critDmg": 275,
+      "coreNote": "星穹二隊主核，已升 2★"
+    },
+    {
+      "name": "女僕·瑟萊絲",
+      "stars": 1,
+      "maxed": false,
+      "starArchive": "星辰檔案 A+（速度命中）",
+      "gearSet": "速度 + 命中套",
+      "atk": 3210,
+      "spd": 128,
+      "critRate": 85,
+      "critDmg": 230,
+      "coreNote": "新抽到！待補齊星穹破韌配速"
+    }
+  ]
+}

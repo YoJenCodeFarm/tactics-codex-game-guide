@@ -1,0 +1,171 @@
+/* ==========================================================================
+   3-Layer Design Token Architecture (Primitive -> Semantic -> Component)
+   Synthesized from GitHub ui-ux-pro-max-skill, design-system & mobile-app-ui-design
+   60% Neutral Surface | 30% Structural Text/Surface | 10% Game-Specific Accent
+   ========================================================================== */
+
+:root {
+  /* --- Layer 1: Primitive Tokens --- */
+  --p-ink-950: #0d1015;
+  --p-ink-900: #131720;
+  --p-ink-850: #1a202c;
+  --p-ink-800: #232b3a;
+  --p-ink-700: #333e52;
+  --p-ink-500: #6b7891;
+  --p-ink-400: #9aa6bc;
+  --p-ink-200: #d5dce8;
+  --p-ink-100: #edf0f5;
+  --p-ink-50: #f7f8fa;
+  --p-white: #ffffff;
+
+  /* Game-Specific Accents (High-contrast, non-cliche, no purple-on-dark) */
+  --p-gold-600: #b87d14;
+  --p-gold-500: #d99b26;
+  --p-gold-400: #f0b849;
+  --p-gold-100: #fef6e4;
+
+  --p-crimson-600: #c23934;
+  --p-crimson-500: #dc4c46;
+  --p-crimson-400: #f06d67;
+  --p-crimson-100: #fdeceb;
+
+  --p-teal-600: #147d6d;
+  --p-teal-500: #1e9e89;
+  --p-teal-400: #34c2aa;
+  --p-teal-100: #e6f7f4;
+
+  /* Status Primitives */
+  --p-emerald-600: #168052;
+  --p-emerald-400: #34d399;
+  --p-amber-600: #b45309;
+  --p-amber-400: #fbbf24;
+  --p-rose-600: #be123c;
+  --p-rose-400: #fb7185;
+  --p-sky-600: #0369a1;
+  --p-sky-400: #38bdf8;
+
+  /* 8-Point Spacing Scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+
+  /* Typography Scale (Max 4 core steps + metadata) */
+  --font-sans: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  --text-xs: 0.75rem;    /* 12px minimum */
+  --text-sm: 0.875rem;   /* 14px */
+  --text-base: 0.9375rem;/* 15px optimal CJK reading */
+  --text-lg: 1.125rem;   /* 18px */
+  --text-xl: 1.375rem;   /* 22px */
+  --text-2xl: 1.625rem;  /* 26px */
+
+  /* Radii & Motion */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-full: 9999px;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 150ms;
+  --dur-base: 220ms;
+
+  /* --- Layer 2: Semantic Tokens (Dark Mode Default) --- */
+  --bg-canvas: var(--p-ink-950);
+  --bg-sidebar: var(--p-ink-900);
+  --bg-surface: var(--p-ink-900);
+  --bg-elevated: var(--p-ink-850);
+  --bg-subtle: var(--p-ink-800);
+  --border-subtle: rgba(154, 166, 188, 0.16);
+  --border-strong: rgba(154, 166, 188, 0.3);
+
+  --text-primary: #f1f4f9;
+  --text-secondary: #b4bfd2;
+  --text-muted: #8895ad;
+
+  --accent-star: var(--p-gold-400);
+  --accent-star-soft: rgba(240, 184, 73, 0.14);
+  --accent-res: var(--p-crimson-400);
+  --accent-res-soft: rgba(240, 109, 103, 0.14);
+  --accent-e7: var(--p-teal-400);
+  --accent-e7-soft: rgba(52, 194, 170, 0.14);
+
+  --accent-active: var(--accent-star);
+  --accent-active-soft: var(--accent-star-soft);
+  --accent-on-solid: #0d1015;
+
+  --status-ok: var(--p-emerald-400);
+  --status-ok-bg: rgba(52, 211, 153, 0.14);
+  --status-warn: var(--p-amber-400);
+  --status-warn-bg: rgba(251, 191, 36, 0.14);
+  --status-danger: var(--p-rose-400);
+  --status-danger-bg: rgba(251, 113, 133, 0.14);
+  --status-info: var(--p-sky-400);
+  --status-info-bg: rgba(56, 189, 248, 0.14);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.36);
+
+  /* --- Layer 3: Component Tokens --- */
+  --sidebar-width: 256px;
+  --header-height: 60px;
+  --mobile-nav-height: 64px;
+  --card-bg: var(--bg-surface);
+  --card-border: var(--border-subtle);
+  --input-bg: var(--bg-canvas);
+  --input-border: var(--border-strong);
+  --focus-ring: 0 0 0 2px var(--bg-canvas), 0 0 0 4px var(--accent-active);
+}
+
+[data-theme='light'] {
+  --bg-canvas: var(--p-ink-50);
+  --bg-sidebar: var(--p-white);
+  --bg-surface: var(--p-white);
+  --bg-elevated: var(--p-ink-100);
+  --bg-subtle: #e5eaf2;
+  --border-subtle: rgba(19, 23, 32, 0.1);
+  --border-strong: rgba(19, 23, 32, 0.22);
+
+  --text-primary: #141923;
+  --text-secondary: #435066;
+  --text-muted: #5c6a82;
+
+  --accent-star: var(--p-gold-600);
+  --accent-star-soft: var(--p-gold-100);
+  --accent-res: var(--p-crimson-600);
+  --accent-res-soft: var(--p-crimson-100);
+  --accent-e7: var(--p-teal-600);
+  --accent-e7-soft: var(--p-teal-100);
+  --accent-on-solid: #ffffff;
+
+  --status-ok: var(--p-emerald-600);
+  --status-ok-bg: rgba(22, 128, 82, 0.1);
+  --status-warn: var(--p-amber-600);
+  --status-warn-bg: rgba(180, 83, 9, 0.1);
+  --status-danger: var(--p-rose-600);
+  --status-danger-bg: rgba(190, 18, 60, 0.1);
+  --status-info: var(--p-sky-600);
+  --status-info-bg: rgba(3, 105, 161, 0.1);
+
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.09);
+  --input-bg: var(--p-white);
+}
+
+[data-game='star-savior'] {
+  --accent-active: var(--accent-star);
+  --accent-active-soft: var(--accent-star-soft);
+}
+
+[data-game='resonance'] {
+  --accent-active: var(--accent-res);
+  --accent-active-soft: var(--accent-res-soft);
+}
+
+[data-game='epic-seven'] {
+  --accent-active: var(--accent-e7);
+  --accent-active-soft: var(--accent-e7-soft);
+}

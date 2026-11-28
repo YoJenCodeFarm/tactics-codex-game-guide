@@ -1,0 +1,36 @@
+name: Scheduled Multi-Game Guide & New Character Check
+
+on:
+  schedule:
+    # Runs every Tuesday and Thursday at 09:00 UTC (after KR/TW/Global maintenance windows)
+    - cron: '0 9 * * 2,4'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-and-check-updates:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check patch schedules & probe T1/L2 sources for new characters
+        run: npm run check:updates -- --sync-new
+
+      - name: Lint, Unit Tests & OWASP Security Audit
+        run: |
+          npm run lint
+          npm test
+          npm run security:audit
+          npm run build

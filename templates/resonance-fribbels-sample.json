@@ -1,0 +1,32 @@
+{
+  "format": "tactics-codex-fribbels-v1",
+  "game": "resonance",
+  "crew": [
+    {
+      "name": "星花",
+      "level": 60,
+      "resonance": 5,
+      "awakening": 0,
+      "equipment": {
+        "weapon": "繁星共振法杖",
+        "armor": "行車防護服",
+        "accessory": "列車長懷錶（回費詞條）",
+        "affixNote": "優先堆疊回費＋開局過牌詞條"
+      },
+      "teamRole": "一隊 S1 自選核心（繁星全牌 -1 費）"
+    },
+    {
+      "name": "森林之外·小紅帽",
+      "level": 60,
+      "resonance": 5,
+      "awakening": 1,
+      "equipment": {
+        "weapon": "猩紅巨斧（紅卡增傷）",
+        "armor": "耐火重甲",
+        "accessory": "暗傷徽章",
+        "affixNote": "攻擊力＋紅卡傷＋暗傷詞條"
+      },
+      "teamRole": "一隊主 C（32,000% 無視防禦暗傷）"
+    }
+  ]
+}

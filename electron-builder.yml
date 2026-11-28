@@ -1,0 +1,30 @@
+appId: com.tacticscodex.desktop
+productName: 星軌攻略中樞 Tactics Codex
+copyright: Copyright © 2026 Tactics Codex
+directories:
+  output: release
+files:
+  - dist/**/*
+  - desktop/**/*
+  - package.json
+asar: true
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+mac:
+  category: public.app-category.games
+  target:
+    - dmg
+linux:
+  category: Game
+  target:
+    - AppImage
+    - dir

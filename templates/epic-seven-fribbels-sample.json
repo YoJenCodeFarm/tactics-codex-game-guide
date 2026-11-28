@@ -1,0 +1,62 @@
+{
+  "heroes": [
+    {
+      "name": "Empyrean Ilynav",
+      "attribute": "light",
+      "role": "knight",
+      "artifactName": "Elbris Ritual Sword",
+      "atk": 1650,
+      "hp": 26500,
+      "def": 1580,
+      "spd": 175,
+      "cr": 92,
+      "cd": 265,
+      "eff": 0,
+      "res": 45
+    },
+    {
+      "name": "Fenne",
+      "attribute": "ice",
+      "role": "soulweaver",
+      "artifactName": "Daydream Joker",
+      "atk": 2300,
+      "hp": 20800,
+      "def": 1220,
+      "spd": 172,
+      "cr": 70,
+      "cd": 295,
+      "eff": 0,
+      "res": 0
+    }
+  ],
+  "items": [
+    {
+      "gear": "Weapon",
+      "set": "DestructionSet",
+      "level": 90,
+      "enhance": 15,
+      "main": { "type": "Attack", "value": 525 },
+      "substats": [
+        { "type": "HealthPercent", "value": 18 },
+        { "type": "CriticalHitChancePercent", "value": 14 },
+        { "type": "CriticalHitDamagePercent", "value": 16 },
+        { "type": "Speed", "value": 10 }
+      ],
+      "equippedByName": "Empyrean Ilynav"
+    },
+    {
+      "gear": "Boots",
+      "set": "SpeedSet",
+      "level": 90,
+      "enhance": 15,
+      "main": { "type": "Speed", "value": 45 },
+      "substats": [
+        { "type": "HealthPercent", "value": 22 },
+        { "type": "DefensePercent", "value": 15 },
+        { "type": "CriticalHitDamagePercent", "value": 14 },
+        { "type": "EffectResistancePercent", "value": 8 }
+      ],
+      "equippedByName": "Fenne"
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "name": "tactics-codex-game-guide",
+  "description": "星軌攻略中樞 · Tactics Codex — 星之拯救者／雷索納斯／第七史詩 全 556 角色策略攻略與資產管理桌面應用程式",
+  "author": "Tactics Codex",
+  "private": true,
+  "version": "1.1.0",
+  "type": "module",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "build:singlefile": "SINGLE_FILE=1 vite build --outDir dist-single",
+    "lint": "oxlint",
+    "test": "vitest run",
+    "security:audit": "node scripts/security-audit.mjs",
+    "check:updates": "node scripts/check-updates.mjs",
+    "desktop:dev": "npm run build && electron .",
+    "desktop:pack": "npm run build && npx --yes electron-builder --dir",
+    "desktop:win": "npm run build && npx --yes electron-builder --win portable --x64 -c.win.signAndEditExecutable=false",
+    "desktop:dist": "npm run build && npx --yes electron-builder",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "electron": "^45.5.0",
+    "jsdom": "^31.0.1",
+    "oxlint": "^1.94.0",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.0",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^5.1.2"
+  }
+}
