@@ -36,10 +36,13 @@ jobs:
           npm test
           npm run security:audit
 
-      - name: Build single-file offline HTML & Windows Portable .exe
-        run: |
-          npm run build:singlefile
-          npm run desktop:win
+      - name: Build single-file offline HTML
+        env:
+          SINGLE_FILE: '1'
+        run: npx vite build --outDir dist-single
+
+      - name: Build Windows Portable .exe
+        run: npm run desktop:win
 
       - name: Prepare clean release assets
         shell: pwsh
