@@ -150,3 +150,31 @@ export function SearchIcon({ size = 15, ...props }: IconProps) {
   );
 }
 
+export function MessageAskIcon({ size = 18, ...props }: IconProps) {
+  return (
+    <svg {...baseProps(size)} {...props}>
+      <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8A2.5 2.5 0 0 1 17.5 16H10l-4.5 4v-4H6.5A2.5 2.5 0 0 1 4 13.5v-8Z" />
+      <path d="M9.7 8.2a2.3 2.3 0 0 1 4.5.7c0 1.4-2.2 1.8-2.2 3" />
+      <circle cx="12" cy="14" r="0.5" fill="currentColor" />
+    </svg>
+  );
+}
+
+export function WrenchGearIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...baseProps(size)} {...props}>
+      <path d="M14.7 6.3a4.2 4.2 0 0 0-5.4 5.4l-5.3 5.3a1.5 1.5 0 1 0 2.1 2.1l5.3-5.3a4.2 4.2 0 0 0 5.4-5.4l-2.3 2.3-2.1-2.1 2.3-2.3Z" />
+    </svg>
+  );
+}
+
+export function TimelineClockIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...baseProps(size)} {...props}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3.2 2" />
+    </svg>
+  );
+}
+
+

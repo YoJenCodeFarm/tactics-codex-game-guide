@@ -1,41 +1,45 @@
 /* ==========================================================================
    3-Layer Design Token Architecture (Primitive -> Semantic -> Component)
-   Synthesized from GitHub ui-ux-pro-max-skill, design-system & mobile-app-ui-design
-   60% Neutral Surface | 30% Structural Text/Surface | 10% Game-Specific Accent
+   Refined Obsidian-Slate Tactical Dark Mode + Crisp Daylight Mode
+   Enforces WCAG AA/AAA contrast, 8-point grid, and 60/30/10 color discipline
    ========================================================================== */
 
 :root {
-  /* --- Layer 1: Primitive Tokens --- */
-  --p-ink-950: #0d1015;
-  --p-ink-900: #131720;
-  --p-ink-850: #1a202c;
-  --p-ink-800: #232b3a;
-  --p-ink-700: #333e52;
-  --p-ink-500: #6b7891;
-  --p-ink-400: #9aa6bc;
-  --p-ink-200: #d5dce8;
-  --p-ink-100: #edf0f5;
-  --p-ink-50: #f7f8fa;
+  color-scheme: dark;
+
+  /* --- Layer 1: Primitive Tokens (Cool Obsidian-Slate Scale) --- */
+  --p-slate-950: #090e1a;
+  --p-slate-900: #0f172a;
+  --p-slate-850: #141e33;
+  --p-slate-800: #1c2842;
+  --p-slate-750: #243352;
+  --p-slate-700: #314366;
+  --p-slate-500: #64748b;
+  --p-slate-400: #94a3b8;
+  --p-slate-300: #cbd5e1;
+  --p-slate-200: #e2e8f0;
+  --p-slate-100: #f1f5f9;
+  --p-slate-50: #f8fafc;
   --p-white: #ffffff;
 
-  /* Game-Specific Accents (High-contrast, non-cliche, no purple-on-dark) */
-  --p-gold-600: #b87d14;
-  --p-gold-500: #d99b26;
-  --p-gold-400: #f0b849;
+  /* Game-Specific Accents (Crisp, non-muddy, high contrast on dark & light) */
+  --p-gold-600: #b4730b;
+  --p-gold-500: #d9931c;
+  --p-gold-400: #f6c453;
   --p-gold-100: #fef6e4;
 
-  --p-crimson-600: #c23934;
-  --p-crimson-500: #dc4c46;
-  --p-crimson-400: #f06d67;
-  --p-crimson-100: #fdeceb;
+  --p-coral-600: #c83232;
+  --p-coral-500: #e5484d;
+  --p-coral-400: #ff7b7b;
+  --p-coral-100: #feecec;
 
-  --p-teal-600: #147d6d;
-  --p-teal-500: #1e9e89;
-  --p-teal-400: #34c2aa;
-  --p-teal-100: #e6f7f4;
+  --p-teal-600: #0f766e;
+  --p-teal-500: #14b8a6;
+  --p-teal-400: #2dd4bf;
+  --p-teal-100: #e6faf7;
 
   /* Status Primitives */
-  --p-emerald-600: #168052;
+  --p-emerald-600: #047857;
   --p-emerald-400: #34d399;
   --p-amber-600: #b45309;
   --p-amber-400: #fbbf24;
@@ -54,12 +58,12 @@
   --space-8: 32px;
   --space-10: 40px;
 
-  /* Typography Scale (Max 4 core steps + metadata) */
+  /* Typography Scale (Optimal CJK Legibility) */
   --font-sans: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-mono: 'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-  --text-xs: 0.75rem;    /* 12px minimum */
+  --font-mono: 'JetBrains Mono', 'Cascadia Code', 'SFMono-Regular', Consolas, Menlo, monospace;
+  --text-xs: 0.75rem;    /* 12px */
   --text-sm: 0.875rem;   /* 14px */
-  --text-base: 0.9375rem;/* 15px optimal CJK reading */
+  --text-base: 0.9375rem;/* 15px */
   --text-lg: 1.125rem;   /* 18px */
   --text-xl: 1.375rem;   /* 22px */
   --text-2xl: 1.625rem;  /* 26px */
@@ -73,86 +77,89 @@
   --dur-fast: 150ms;
   --dur-base: 220ms;
 
-  /* --- Layer 2: Semantic Tokens (Dark Mode Default) --- */
-  --bg-canvas: var(--p-ink-950);
-  --bg-sidebar: var(--p-ink-900);
-  --bg-surface: var(--p-ink-900);
-  --bg-elevated: var(--p-ink-850);
-  --bg-subtle: var(--p-ink-800);
-  --border-subtle: rgba(154, 166, 188, 0.16);
-  --border-strong: rgba(154, 166, 188, 0.3);
+  /* --- Layer 2: Semantic Tokens (Obsidian-Slate Dark Mode Default) --- */
+  --bg-canvas: var(--p-slate-950);
+  --bg-sidebar: var(--p-slate-900);
+  --bg-surface: var(--p-slate-850);
+  --bg-elevated: var(--p-slate-800);
+  --bg-subtle: var(--p-slate-750);
+  --border-subtle: rgba(148, 163, 184, 0.16);
+  --border-strong: rgba(148, 163, 184, 0.34);
 
-  --text-primary: #f1f4f9;
-  --text-secondary: #b4bfd2;
-  --text-muted: #8895ad;
+  --text-primary: var(--p-slate-50);
+  --text-secondary: var(--p-slate-300);
+  --text-muted: var(--p-slate-400);
 
   --accent-star: var(--p-gold-400);
-  --accent-star-soft: rgba(240, 184, 73, 0.14);
-  --accent-res: var(--p-crimson-400);
-  --accent-res-soft: rgba(240, 109, 103, 0.14);
+  --accent-star-soft: rgba(246, 196, 83, 0.16);
+  --accent-res: var(--p-coral-400);
+  --accent-res-soft: rgba(255, 123, 123, 0.16);
   --accent-e7: var(--p-teal-400);
-  --accent-e7-soft: rgba(52, 194, 170, 0.14);
+  --accent-e7-soft: rgba(45, 212, 191, 0.16);
 
   --accent-active: var(--accent-star);
   --accent-active-soft: var(--accent-star-soft);
-  --accent-on-solid: #0d1015;
+  --accent-on-solid: #090e1a;
 
   --status-ok: var(--p-emerald-400);
-  --status-ok-bg: rgba(52, 211, 153, 0.14);
+  --status-ok-bg: rgba(52, 211, 153, 0.15);
   --status-warn: var(--p-amber-400);
   --status-warn-bg: rgba(251, 191, 36, 0.14);
   --status-danger: var(--p-rose-400);
-  --status-danger-bg: rgba(251, 113, 133, 0.14);
+  --status-danger-bg: rgba(251, 113, 133, 0.16);
   --status-info: var(--p-sky-400);
-  --status-info-bg: rgba(56, 189, 248, 0.14);
+  --status-info-bg: rgba(56, 189, 248, 0.15);
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28);
-  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.36);
+  --shadow-sm: 0 2px 6px rgba(2, 6, 23, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --shadow-md: 0 12px 28px rgba(2, 6, 23, 0.56);
 
   /* --- Layer 3: Component Tokens --- */
-  --sidebar-width: 256px;
-  --header-height: 60px;
+  --sidebar-width: 262px;
+  --header-height: 62px;
   --mobile-nav-height: 64px;
   --card-bg: var(--bg-surface);
   --card-border: var(--border-subtle);
-  --input-bg: var(--bg-canvas);
-  --input-border: var(--border-strong);
+  --input-bg: #0c1322;
+  --input-border: rgba(148, 163, 184, 0.28);
   --focus-ring: 0 0 0 2px var(--bg-canvas), 0 0 0 4px var(--accent-active);
 }
 
 [data-theme='light'] {
-  --bg-canvas: var(--p-ink-50);
-  --bg-sidebar: var(--p-white);
-  --bg-surface: var(--p-white);
-  --bg-elevated: var(--p-ink-100);
-  --bg-subtle: #e5eaf2;
-  --border-subtle: rgba(19, 23, 32, 0.1);
-  --border-strong: rgba(19, 23, 32, 0.22);
+  color-scheme: light;
 
-  --text-primary: #141923;
-  --text-secondary: #435066;
-  --text-muted: #5c6a82;
+  --bg-canvas: #f3f6fb;
+  --bg-sidebar: #ffffff;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f1f5f9;
+  --bg-subtle: #e2e8f0;
+  --border-subtle: rgba(15, 23, 42, 0.1);
+  --border-strong: rgba(15, 23, 42, 0.24);
+
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #52637a;
 
   --accent-star: var(--p-gold-600);
   --accent-star-soft: var(--p-gold-100);
-  --accent-res: var(--p-crimson-600);
-  --accent-res-soft: var(--p-crimson-100);
+  --accent-res: var(--p-coral-600);
+  --accent-res-soft: var(--p-coral-100);
   --accent-e7: var(--p-teal-600);
   --accent-e7-soft: var(--p-teal-100);
   --accent-on-solid: #ffffff;
 
   --status-ok: var(--p-emerald-600);
-  --status-ok-bg: rgba(22, 128, 82, 0.1);
+  --status-ok-bg: rgba(4, 120, 87, 0.11);
   --status-warn: var(--p-amber-600);
-  --status-warn-bg: rgba(180, 83, 9, 0.1);
+  --status-warn-bg: rgba(180, 83, 9, 0.11);
   --status-danger: var(--p-rose-600);
-  --status-danger-bg: rgba(190, 18, 60, 0.1);
+  --status-danger-bg: rgba(190, 18, 60, 0.11);
   --status-info: var(--p-sky-600);
-  --status-info-bg: rgba(3, 105, 161, 0.1);
+  --status-info-bg: rgba(3, 105, 161, 0.11);
 
-  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
-  --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.09);
-  --input-bg: var(--p-white);
+  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 10px 24px rgba(15, 23, 42, 0.1);
+  --input-bg: #ffffff;
+  --input-border: rgba(15, 23, 42, 0.2);
 }
 
 [data-game='star-savior'] {

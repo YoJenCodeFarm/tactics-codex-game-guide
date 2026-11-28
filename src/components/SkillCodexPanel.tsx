@@ -1,4 +1,10 @@
 import { useMemo, useState } from 'react';
+import {
+  formatImprintBonus,
+  getHeroImprintEntry,
+  IMPRINT_GRADES,
+  type ImprintGrade,
+} from '../data/epicSevenImprints';
 import { EPIC_SEVEN_SKILL_CODEX, type EpicSevenSkillEntry } from '../data/epicSevenSkills';
 import { RESONANCE_SKILL_CODEX, type ResonanceSkillEntry } from '../data/resonanceSkills';
 import { STAR_SAVIOR_SKILL_CODEX, type StarSaviorSkillEntry } from '../data/starSaviorSkills';
@@ -8,7 +14,7 @@ import { BookCodexIcon, SearchIcon } from './Icons';
 type OwnershipFilter = 'ALL' | 'OWNED' | 'UNOWNED';
 
 function normalizeLookupName(name: string): string {
-  return name.replace(/\s*\([A-Za-z0-9\s.'-]+\)\s*$/, '').trim();
+  return name.replace('（範本）', '').replace(/\s*\([A-Za-z0-9\s.'-]+\)\s*$/, '').trim();
 }
 
 function isEntryOwned(name: string, ownedNames: Set<string>): boolean {
@@ -106,12 +112,25 @@ function mapCustomToEpicSeven(c: CustomCodexCharacter): EpicSevenSkillEntry {
   };
 }
 
+/* ============================================================================
+   1. Star Savior Skill Codex (59+ SSR) — Multi-Dimensional Filters
+   ============================================================================ */
+
 interface StarCodexProps {
   initialSelectedName?: string | null;
   ownedNames: Set<string>;
   customEntries?: CustomCodexCharacter[];
   onMarkOwned?: (entry: StarSaviorSkillEntry) => void;
 }
+
+const SS_MECHANIC_TAGS: { id: string; label: string; pattern: RegExp }[] = [
+  { id: 'ALL', label: '全部定位', pattern: /.*/ },
+  { id: 'break', label: '破韌／破防', pattern: /破韌|破防|防禦減少|減防|碎裂/ },
+  { id: 'pen', label: '穿防／固傷', pattern: /穿防|無視防禦|固傷|防禦貫穿/ },
+  { id: 'followup', label: '追擊／協攻／再動', pattern: /追擊|協攻|反擊|再動|額外回合/ },
+  { id: 'sustain', label: '護盾／治療／免疫', pattern: /護盾|治療|回復|免疫|守護|不死/ },
+  { id: 'control', label: '控條／拉條／驅散', pattern: /拉條|控條|推條|驅散|行動值|速度/ },
+];
 
 export function StarSaviorSkillCodexPanel({
   initialSelectedName,
@@ -120,8 +139,11 @@ export function StarSaviorSkillCodexPanel({
   onMarkOwned,
 }: StarCodexProps) {
   const [query, setQuery] = useState('');
-  const [tierFilter, setTierFilter] = useState<'ALL' | 'SSS' | 'SS' | 'S' | 'A'>('ALL');
   const [ownershipFilter, setOwnershipFilter] = useState<OwnershipFilter>('ALL');
+  const [elemFilter, setElemFilter] = useState<string>('ALL');
+  const [roleFilter, setRoleFilter] = useState<string>('ALL');
+  const [tierFilter, setTierFilter] = useState<'ALL' | 'SSS' | 'SS' | 'S' | 'A'>('ALL');
+  const [mechTag, setMechTag] = useState<string>('ALL');
 
   const allEntries = useMemo(() => {
     const builtInNames = new Set(STAR_SAVIOR_SKILL_CODEX.map((u) => u.name));
@@ -149,12 +171,15 @@ export function StarSaviorSkillCodexPanel({
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
+    const mechRule = SS_MECHANIC_TAGS.find((m) => m.id === mechTag);
     return allEntries.filter((u) => {
       const owned = isEntryOwned(u.name, ownedNames);
       if (ownershipFilter === 'OWNED' && !owned) return false;
       if (ownershipFilter === 'UNOWNED' && owned) return false;
+      if (elemFilter !== 'ALL' && u.element !== elemFilter) return false;
+      if (roleFilter !== 'ALL' && !u.role.startsWith(roleFilter)) return false;
       if (tierFilter !== 'ALL' && u.tierPvE !== tierFilter) return false;
-      if (!q) return true;
+
       const haystack = [
         u.name,
         u.element,
@@ -172,12 +197,15 @@ export function StarSaviorSkillCodexPanel({
         u.pveMechanics,
         u.pvpMechanics,
         u.trapWarning ?? '',
-      ]
-        .join(' ')
-        .toLowerCase();
-      return haystack.includes(q);
+      ].join(' ');
+
+      if (mechRule && mechRule.id !== 'ALL' && !mechRule.pattern.test(haystack)) {
+        return false;
+      }
+      if (!q) return true;
+      return haystack.toLowerCase().includes(q);
     });
-  }, [allEntries, query, tierFilter, ownershipFilter, ownedNames]);
+  }, [allEntries, query, ownershipFilter, elemFilter, roleFilter, tierFilter, mechTag, ownedNames]);
 
   const active = useMemo(() => {
     const fromFiltered = filtered.find((u) => u.id === selectedId);
@@ -185,6 +213,23 @@ export function StarSaviorSkillCodexPanel({
   }, [filtered, selectedId, allEntries]);
 
   const activeOwned = isEntryOwned(active.name, ownedNames);
+
+  const hasActiveFilters =
+    ownershipFilter !== 'ALL' ||
+    elemFilter !== 'ALL' ||
+    roleFilter !== 'ALL' ||
+    tierFilter !== 'ALL' ||
+    mechTag !== 'ALL' ||
+    query.trim() !== '';
+
+  const resetFilters = () => {
+    setQuery('');
+    setOwnershipFilter('ALL');
+    setElemFilter('ALL');
+    setRoleFilter('ALL');
+    setTierFilter('ALL');
+    setMechTag('ALL');
+  };
 
   return (
     <section className="card" aria-label="星之拯救者全角色技能與機制圖鑑">
@@ -195,45 +240,97 @@ export function StarSaviorSkillCodexPanel({
             全 {allEntries.length} 名 SSR 技能與機制圖鑑（已持有 {ownedCount}｜未持有 {unownedCount}）
           </h2>
           <p className="card-subtitle">
-            完整涵蓋已持有與未持有 SSR（含限時女僕／兔女郎／聯動與最新實裝角）；抽到未持有角色時可一鍵加入個人角色庫。
+            支援依「持有狀態 × 屬性 × 職業 × PvE 梯隊 × 實戰定位」交叉篩選；抽到未持有角色時可一鍵加入個人角色庫。
           </p>
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-end' }}>
-          <div className="chip-row" role="group" aria-label="持有狀態篩選">
-            <button
-              type="button"
-              className={`chip ${ownershipFilter === 'ALL' ? 'active' : ''}`}
-              onClick={() => setOwnershipFilter('ALL')}
-            >
-              全圖鑑 ({allEntries.length})
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <span className="badge badge-info mono">
+            符合條件：{filtered.length} / {allEntries.length}
+          </span>
+          {hasActiveFilters && (
+            <button type="button" className="btn btn-sm" onClick={resetFilters}>
+              重設篩選
             </button>
+          )}
+        </div>
+      </div>
+
+      <div className="codex-filter-bar" role="region" aria-label="多維度角色篩選列">
+        <div className="codex-filter-group">
+          <span className="codex-filter-label">持有狀態</span>
+          <button
+            type="button"
+            className={`chip ${ownershipFilter === 'ALL' ? 'active' : ''}`}
+            onClick={() => setOwnershipFilter('ALL')}
+          >
+            全部 ({allEntries.length})
+          </button>
+          <button
+            type="button"
+            className={`chip ${ownershipFilter === 'OWNED' ? 'active' : ''}`}
+            onClick={() => setOwnershipFilter('OWNED')}
+          >
+            已持有 ({ownedCount})
+          </button>
+          <button
+            type="button"
+            className={`chip ${ownershipFilter === 'UNOWNED' ? 'active' : ''}`}
+            onClick={() => setOwnershipFilter('UNOWNED')}
+          >
+            未持有 ({unownedCount})
+          </button>
+        </div>
+
+        <div className="codex-filter-group">
+          <span className="codex-filter-label">屬性篩選</span>
+          {(['ALL', '秩序', '混沌', '星', '月', '太陽'] as const).map((el) => (
             <button
+              key={el}
               type="button"
-              className={`chip ${ownershipFilter === 'OWNED' ? 'active' : ''}`}
-              onClick={() => setOwnershipFilter('OWNED')}
+              className={`chip ${elemFilter === el ? 'active' : ''}`}
+              onClick={() => setElemFilter(el)}
             >
-              已持有 ({ownedCount})
+              {el === 'ALL' ? '全屬性' : el}
             </button>
+          ))}
+        </div>
+
+        <div className="codex-filter-group">
+          <span className="codex-filter-label">職業篩選</span>
+          {(['ALL', '突擊', '刺客', '遊俠', '法師', '支援', '防禦'] as const).map((r) => (
             <button
+              key={r}
               type="button"
-              className={`chip ${ownershipFilter === 'UNOWNED' ? 'active' : ''}`}
-              onClick={() => setOwnershipFilter('UNOWNED')}
+              className={`chip ${roleFilter === r ? 'active' : ''}`}
+              onClick={() => setRoleFilter(r)}
             >
-              未持有 ({unownedCount})
+              {r === 'ALL' ? '全職業' : r}
             </button>
-          </div>
-          <div className="chip-row" role="group" aria-label="PvE 梯隊篩選">
-            {(['ALL', 'SSS', 'SS', 'S', 'A'] as const).map((t) => (
-              <button
-                key={t}
-                type="button"
-                className={`chip ${tierFilter === t ? 'active' : ''}`}
-                onClick={() => setTierFilter(t)}
-              >
-                {t === 'ALL' ? '全梯隊' : `PvE ${t}`}
-              </button>
-            ))}
-          </div>
+          ))}
+        </div>
+
+        <div className="codex-filter-group">
+          <span className="codex-filter-label">梯隊／定位</span>
+          {(['ALL', 'SSS', 'SS', 'S', 'A'] as const).map((t) => (
+            <button
+              key={t}
+              type="button"
+              className={`chip ${tierFilter === t ? 'active' : ''}`}
+              onClick={() => setTierFilter(t)}
+            >
+              {t === 'ALL' ? '全梯隊' : `PvE ${t}`}
+            </button>
+          ))}
+          {SS_MECHANIC_TAGS.filter((m) => m.id !== 'ALL').map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              className={`chip ${mechTag === m.id ? 'active' : ''}`}
+              onClick={() => setMechTag((curr) => (curr === m.id ? 'ALL' : m.id))}
+            >
+              {m.label}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -272,7 +369,7 @@ export function StarSaviorSkillCodexPanel({
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>
                     <span>
-                      {u.element} · {u.role}
+                      {u.element} · {u.role.split('（')[0]}
                     </span>
                     <span>
                       PvE {u.tierPvE} / PvP {u.tierPvP}
@@ -283,7 +380,7 @@ export function StarSaviorSkillCodexPanel({
             })}
             {filtered.length === 0 && (
               <p className="muted-note" style={{ padding: 12 }}>
-                找不到符合條件的角色，請清空搜尋詞或切換篩選條件。
+                找不到符合條件的角色，請點「重設篩選」或清空關鍵字。
               </p>
             )}
           </div>
@@ -390,12 +487,28 @@ export function StarSaviorSkillCodexPanel({
   );
 }
 
+/* ============================================================================
+   2. Resonance Solstice Skill Codex (104+ Crew) — Multi-Dimensional Filters
+   ============================================================================ */
+
 interface ResCodexProps {
   initialSelectedName?: string | null;
   ownedNames: Set<string>;
   customEntries?: CustomCodexCharacter[];
   onMarkOwned?: (entry: ResonanceSkillEntry) => void;
 }
+
+const RES_ARCHETYPE_TAGS: { id: string; label: string; pattern: RegExp }[] = [
+  { id: 'ALL', label: '全部定位', pattern: /.*/ },
+  { id: 'cost', label: '回費／減費', pattern: /回費|產費|減費|費用|0費/ },
+  { id: 'draw', label: '過牌／檢索', pattern: /過牌|抽牌|檢索|回收/ },
+  { id: 'red', label: '紅卡爆發', pattern: /紅卡|爆發|赤痕|隊長技/ },
+  { id: 'thunder', label: '引雷／落雷', pattern: /引雷|落雷|雷/ },
+  { id: 'burn', label: '點燃／火海', pattern: /點燃|燎原|火/ },
+  { id: 'ice', label: '冰凍／斬裂', pattern: /冰|凍結|凍傷|斬裂/ },
+  { id: 'sustain', label: '無敵／護盾／治療', pattern: /無敵|護盾|治療|回復|保命/ },
+  { id: 'discard', label: '黑卡／棄牌', pattern: /黑卡|棄牌|暗藝/ },
+];
 
 export function ResonanceSkillCodexPanel({
   initialSelectedName,
@@ -404,8 +517,10 @@ export function ResonanceSkillCodexPanel({
   onMarkOwned,
 }: ResCodexProps) {
   const [query, setQuery] = useState('');
-  const [rarityFilter, setRarityFilter] = useState<'ALL' | 'SSR' | 'SR' | 'R'>('ALL');
   const [ownershipFilter, setOwnershipFilter] = useState<OwnershipFilter>('ALL');
+  const [rarityFilter, setRarityFilter] = useState<'ALL' | 'SSR' | 'SR' | 'R'>('ALL');
+  const [posFilter, setPosFilter] = useState<'ALL' | '前排' | '中排' | '後排'>('ALL');
+  const [archTag, setArchTag] = useState<string>('ALL');
 
   const allEntries = useMemo(() => {
     const builtInNames = new Set(RESONANCE_SKILL_CODEX.map((c) => c.name));
@@ -433,12 +548,14 @@ export function ResonanceSkillCodexPanel({
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
+    const archRule = RES_ARCHETYPE_TAGS.find((a) => a.id === archTag);
     return allEntries.filter((c) => {
       const owned = isEntryOwned(c.name, ownedNames);
       if (ownershipFilter === 'OWNED' && !owned) return false;
       if (ownershipFilter === 'UNOWNED' && owned) return false;
       if (rarityFilter !== 'ALL' && c.rarity !== rarityFilter) return false;
-      if (!q) return true;
+      if (posFilter !== 'ALL' && c.position !== posFilter) return false;
+
       const haystack = [
         c.name,
         c.rarity,
@@ -451,12 +568,15 @@ export function ResonanceSkillCodexPanel({
         c.keyAwakening,
         c.autoBattleRule,
         c.trapWarning ?? '',
-      ]
-        .join(' ')
-        .toLowerCase();
-      return haystack.includes(q);
+      ].join(' ');
+
+      if (archRule && archRule.id !== 'ALL' && !archRule.pattern.test(haystack)) {
+        return false;
+      }
+      if (!q) return true;
+      return haystack.toLowerCase().includes(q);
     });
-  }, [allEntries, query, rarityFilter, ownershipFilter, ownedNames]);
+  }, [allEntries, query, ownershipFilter, rarityFilter, posFilter, archTag, ownedNames]);
 
   const active = useMemo(() => {
     const fromFiltered = filtered.find((c) => c.id === selectedId);
@@ -464,6 +584,21 @@ export function ResonanceSkillCodexPanel({
   }, [filtered, selectedId, allEntries]);
 
   const activeOwned = isEntryOwned(active.name, ownedNames);
+
+  const hasActiveFilters =
+    ownershipFilter !== 'ALL' ||
+    rarityFilter !== 'ALL' ||
+    posFilter !== 'ALL' ||
+    archTag !== 'ALL' ||
+    query.trim() !== '';
+
+  const resetFilters = () => {
+    setQuery('');
+    setOwnershipFilter('ALL');
+    setRarityFilter('ALL');
+    setPosFilter('ALL');
+    setArchTag('ALL');
+  };
 
   const cardBadgeClass = (color: string) => {
     if (color === '紅卡') return 'badge-danger';
@@ -482,45 +617,83 @@ export function ResonanceSkillCodexPanel({
             全 {allEntries.length} 名乘員卡牌、衍生牌與共振圖鑑（已持有 {ownedCount}｜未持有 {unownedCount}）
           </h2>
           <p className="card-subtitle">
-            涵蓋已持有乘員＋S1 協議 12 SSR 完整卡池與熱門未持有核心（星花、妮蔻拉、約書亞、夏洛蒂等），依台服 L1/L2 標準核對。
+            支援依「持有狀態 × 稀有度 × 前中後站位 × 流派定位（回費／過牌／引雷／點燃／斬裂／黑卡）」交叉檢索。
           </p>
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-end' }}>
-          <div className="chip-row" role="group" aria-label="持有狀態篩選">
-            <button
-              type="button"
-              className={`chip ${ownershipFilter === 'ALL' ? 'active' : ''}`}
-              onClick={() => setOwnershipFilter('ALL')}
-            >
-              全圖鑑 ({allEntries.length})
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <span className="badge badge-info mono">
+            符合條件：{filtered.length} / {allEntries.length}
+          </span>
+          {hasActiveFilters && (
+            <button type="button" className="btn btn-sm" onClick={resetFilters}>
+              重設篩選
             </button>
+          )}
+        </div>
+      </div>
+
+      <div className="codex-filter-bar" role="region" aria-label="多維度乘員篩選列">
+        <div className="codex-filter-group">
+          <span className="codex-filter-label">持有狀態</span>
+          <button
+            type="button"
+            className={`chip ${ownershipFilter === 'ALL' ? 'active' : ''}`}
+            onClick={() => setOwnershipFilter('ALL')}
+          >
+            全部 ({allEntries.length})
+          </button>
+          <button
+            type="button"
+            className={`chip ${ownershipFilter === 'OWNED' ? 'active' : ''}`}
+            onClick={() => setOwnershipFilter('OWNED')}
+          >
+            已持有 ({ownedCount})
+          </button>
+          <button
+            type="button"
+            className={`chip ${ownershipFilter === 'UNOWNED' ? 'active' : ''}`}
+            onClick={() => setOwnershipFilter('UNOWNED')}
+          >
+            未持有 ({unownedCount})
+          </button>
+        </div>
+
+        <div className="codex-filter-group">
+          <span className="codex-filter-label">稀有度／位</span>
+          {(['ALL', 'SSR', 'SR', 'R'] as const).map((r) => (
             <button
+              key={r}
               type="button"
-              className={`chip ${ownershipFilter === 'OWNED' ? 'active' : ''}`}
-              onClick={() => setOwnershipFilter('OWNED')}
+              className={`chip ${rarityFilter === r ? 'active' : ''}`}
+              onClick={() => setRarityFilter(r)}
             >
-              已持有 ({ownedCount})
+              {r === 'ALL' ? '全稀有度' : r}
             </button>
+          ))}
+          {(['ALL', '前排', '中排', '後排'] as const).map((p) => (
             <button
+              key={p}
               type="button"
-              className={`chip ${ownershipFilter === 'UNOWNED' ? 'active' : ''}`}
-              onClick={() => setOwnershipFilter('UNOWNED')}
+              className={`chip ${posFilter === p ? 'active' : ''}`}
+              onClick={() => setPosFilter(p)}
             >
-              未持有 ({unownedCount})
+              {p === 'ALL' ? '全站位' : p}
             </button>
-          </div>
-          <div className="chip-row" role="group" aria-label="稀有度篩選">
-            {(['ALL', 'SSR', 'SR', 'R'] as const).map((r) => (
-              <button
-                key={r}
-                type="button"
-                className={`chip ${rarityFilter === r ? 'active' : ''}`}
-                onClick={() => setRarityFilter(r)}
-              >
-                {r === 'ALL' ? '全稀有度' : r}
-              </button>
-            ))}
-          </div>
+          ))}
+        </div>
+
+        <div className="codex-filter-group">
+          <span className="codex-filter-label">流派定位</span>
+          {RES_ARCHETYPE_TAGS.map((tag) => (
+            <button
+              key={tag.id}
+              type="button"
+              className={`chip ${archTag === tag.id ? 'active' : ''}`}
+              onClick={() => setArchTag(tag.id)}
+            >
+              {tag.label}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -568,7 +741,7 @@ export function ResonanceSkillCodexPanel({
             })}
             {filtered.length === 0 && (
               <p className="muted-note" style={{ padding: 12 }}>
-                找不到符合條件的乘員，請更換關鍵字或切換篩選。
+                找不到符合條件的乘員，請點「重設篩選」或調整搜尋詞。
               </p>
             )}
           </div>
@@ -668,23 +841,41 @@ export function ResonanceSkillCodexPanel({
   );
 }
 
+/* ============================================================================
+   3. Epic Seven Skill Codex (393+ Heroes) — Multi-Dimensional Filters + E~SSS Imprints
+   ============================================================================ */
+
 interface E7CodexProps {
   initialSelectedName?: string | null;
   ownedNames: Set<string>;
+  ownedImprints?: Record<string, string>;
   customEntries?: CustomCodexCharacter[];
   onMarkOwned?: (entry: EpicSevenSkillEntry) => void;
 }
 
+const E7_ROLE_TAGS: { id: string; label: string; pattern: RegExp }[] = [
+  { id: 'ALL', label: '全部定位', pattern: /.*/ },
+  { id: 'defbreak', label: '破防／標靶', pattern: /破防|防禦力減少|標靶/ },
+  { id: 'pen', label: '穿防／固傷', pattern: /貫穿|無視防禦|穿防|固定傷害/ },
+  { id: 'crpush', label: '拉條／控速', pattern: /速攻值|拉條|鎖速|速度/ },
+  { id: 'strip', label: '驅散／解除強化', pattern: /解除強化|驅散|無法強化|封鎖/ },
+  { id: 'revive', label: '復活／禁復活／保命', pattern: /復活|消滅|不死|無敵|護盾|分傷/ },
+];
+
 export function EpicSevenSkillCodexPanel({
   initialSelectedName,
   ownedNames,
+  ownedImprints = {},
   customEntries = [],
   onMarkOwned,
 }: E7CodexProps) {
   const [query, setQuery] = useState('');
-  const [focusFilter, setFocusFilter] = useState<'ALL' | 'CORE' | 'PVE_SS' | 'PVP_TOP'>('ALL');
-  const [elemFilter, setElemFilter] = useState<'ALL' | '火焰' | '寒氣' | '自然' | '光明' | '黑暗'>('ALL');
   const [ownershipFilter, setOwnershipFilter] = useState<OwnershipFilter>('ALL');
+  const [starFilter, setStarFilter] = useState<'ALL' | 5 | 4 | 3>('ALL');
+  const [elemFilter, setElemFilter] = useState<'ALL' | '火焰' | '寒氣' | '自然' | '光明' | '黑暗'>('ALL');
+  const [classFilter, setClassFilter] = useState<string>('ALL');
+  const [focusFilter, setFocusFilter] = useState<'ALL' | 'CORE' | 'PVE_SS' | 'PVP_TOP'>('ALL');
+  const [roleTag, setRoleTag] = useState<string>('ALL');
 
   const allEntries = useMemo(() => {
     const builtInNames = new Set(EPIC_SEVEN_SKILL_CODEX.map((h) => h.name));
@@ -712,15 +903,23 @@ export function EpicSevenSkillCodexPanel({
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
+    const roleRule = E7_ROLE_TAGS.find((r) => r.id === roleTag);
     return allEntries.filter((h) => {
       const owned = isEntryOwned(h.name, ownedNames);
       if (ownershipFilter === 'OWNED' && !owned) return false;
       if (ownershipFilter === 'UNOWNED' && owned) return false;
       if (elemFilter !== 'ALL' && h.element !== elemFilter) return false;
+      if (classFilter !== 'ALL' && !h.heroClass.startsWith(classFilter)) return false;
       if (focusFilter === 'CORE' && h.verificationTier !== 'T1 Epic7DB+Fribbels') return false;
       if (focusFilter === 'PVE_SS' && h.pveTier !== 'SS') return false;
       if (focusFilter === 'PVP_TOP' && h.pvpTier !== 'SS' && h.pvpTier !== 'S') return false;
-      if (!q) return true;
+
+      if (starFilter !== 'ALL') {
+        const imp = getHeroImprintEntry(h.enName);
+        const rarity = imp?.rarity ?? (h.heroClass.includes('3★') ? 3 : 5);
+        if (rarity !== starFilter) return false;
+      }
+
       const haystack = [
         h.name,
         h.enName,
@@ -738,12 +937,25 @@ export function EpicSevenSkillCodexPanel({
         h.pveMechanics,
         h.pvpMechanics,
         h.counterTip,
-      ]
-        .join(' ')
-        .toLowerCase();
-      return haystack.includes(q);
+      ].join(' ');
+
+      if (roleRule && roleRule.id !== 'ALL' && !roleRule.pattern.test(haystack)) {
+        return false;
+      }
+      if (!q) return true;
+      return haystack.toLowerCase().includes(q);
     });
-  }, [allEntries, query, focusFilter, elemFilter, ownershipFilter, ownedNames]);
+  }, [
+    allEntries,
+    query,
+    ownershipFilter,
+    starFilter,
+    elemFilter,
+    classFilter,
+    focusFilter,
+    roleTag,
+    ownedNames,
+  ]);
 
   const active = useMemo(() => {
     const fromFiltered = filtered.find((h) => h.id === selectedId);
@@ -751,6 +963,28 @@ export function EpicSevenSkillCodexPanel({
   }, [filtered, selectedId, allEntries]);
 
   const activeOwned = isEntryOwned(active.name, ownedNames);
+  const activeImprintEntry = useMemo(() => getHeroImprintEntry(active.enName), [active.enName]);
+  const ownedGrade =
+    ownedImprints[active.name] ?? ownedImprints[normalizeLookupName(active.name)] ?? '';
+
+  const hasActiveFilters =
+    ownershipFilter !== 'ALL' ||
+    starFilter !== 'ALL' ||
+    elemFilter !== 'ALL' ||
+    classFilter !== 'ALL' ||
+    focusFilter !== 'ALL' ||
+    roleTag !== 'ALL' ||
+    query.trim() !== '';
+
+  const resetFilters = () => {
+    setQuery('');
+    setOwnershipFilter('ALL');
+    setStarFilter('ALL');
+    setElemFilter('ALL');
+    setClassFilter('ALL');
+    setFocusFilter('ALL');
+    setRoleTag('ALL');
+  };
 
   return (
     <section className="card" aria-label="第七史詩全英雄技能與機制圖鑑">
@@ -758,78 +992,117 @@ export function EpicSevenSkillCodexPanel({
         <div>
           <h2 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <BookCodexIcon size={18} />
-            全 {allEntries.length} 位英雄完整圖鑑（已持有 {ownedCount}｜未持有 {unownedCount}）
+            全 {allEntries.length} 位英雄完整圖鑑與 E～SSS 記憶刻印（已持有 {ownedCount}｜未持有 {unownedCount}）
           </h2>
           <p className="card-subtitle">
-            100% 收錄第七史詩全 5★／4★／3★／月光／轉職英雄（含官方繁中譯名、Lv.60 6★ 覺醒白值與 Fribbels T1 拆包倍率），置頂 23 位深度反制手冊並支援一鍵納編。
+            100% 收錄全 5★／4★／3★／月光／轉職英雄，支援「持有 × 星級 × 屬性 × 職業 × 模式 × 實戰定位」六維篩選，並完整附帶 Fribbels 真實 E～SSS 記憶刻印成長表。
           </p>
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-end' }}>
-          <div className="chip-row" role="group" aria-label="持有狀態篩選">
-            <button
-              type="button"
-              className={`chip ${ownershipFilter === 'ALL' ? 'active' : ''}`}
-              onClick={() => setOwnershipFilter('ALL')}
-            >
-              全圖鑑 ({allEntries.length})
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <span className="badge badge-info mono">
+            符合條件：{filtered.length} / {allEntries.length}
+          </span>
+          {hasActiveFilters && (
+            <button type="button" className="btn btn-sm" onClick={resetFilters}>
+              重設篩選
             </button>
+          )}
+        </div>
+      </div>
+
+      <div className="codex-filter-bar" role="region" aria-label="六維度英雄篩選列">
+        <div className="codex-filter-group">
+          <span className="codex-filter-label">持有／星級</span>
+          <button
+            type="button"
+            className={`chip ${ownershipFilter === 'ALL' ? 'active' : ''}`}
+            onClick={() => setOwnershipFilter('ALL')}
+          >
+            全部 ({allEntries.length})
+          </button>
+          <button
+            type="button"
+            className={`chip ${ownershipFilter === 'OWNED' ? 'active' : ''}`}
+            onClick={() => setOwnershipFilter('OWNED')}
+          >
+            已持有 ({ownedCount})
+          </button>
+          <button
+            type="button"
+            className={`chip ${ownershipFilter === 'UNOWNED' ? 'active' : ''}`}
+            onClick={() => setOwnershipFilter('UNOWNED')}
+          >
+            未持有 ({unownedCount})
+          </button>
+          {(['ALL', 5, 4, 3] as const).map((st) => (
             <button
+              key={String(st)}
               type="button"
-              className={`chip ${ownershipFilter === 'OWNED' ? 'active' : ''}`}
-              onClick={() => setOwnershipFilter('OWNED')}
+              className={`chip ${starFilter === st ? 'active' : ''}`}
+              onClick={() => setStarFilter(st)}
             >
-              已持有 ({ownedCount})
+              {st === 'ALL' ? '全星級' : `${st}★`}
             </button>
+          ))}
+        </div>
+
+        <div className="codex-filter-group">
+          <span className="codex-filter-label">屬性篩選</span>
+          {(['ALL', '火焰', '寒氣', '自然', '光明', '黑暗'] as const).map((elName) => (
             <button
+              key={elName}
               type="button"
-              className={`chip ${ownershipFilter === 'UNOWNED' ? 'active' : ''}`}
-              onClick={() => setOwnershipFilter('UNOWNED')}
+              className={`chip ${elemFilter === elName ? 'active' : ''}`}
+              onClick={() => setElemFilter(elName)}
             >
-              未持有 ({unownedCount})
+              {elName === 'ALL' ? '全屬性' : elName}
             </button>
-          </div>
-          <div className="chip-row" role="group" aria-label="模式篩選">
+          ))}
+        </div>
+
+        <div className="codex-filter-group">
+          <span className="codex-filter-label">職業篩選</span>
+          {(['ALL', '戰士', '騎士', '射手', '魔導士', '精靈師', '盜賊'] as const).map((cls) => (
             <button
+              key={cls}
               type="button"
-              className={`chip ${focusFilter === 'ALL' ? 'active' : ''}`}
-              onClick={() => setFocusFilter('ALL')}
+              className={`chip ${classFilter === cls ? 'active' : ''}`}
+              onClick={() => setClassFilter(cls)}
             >
-              全部英雄
+              {cls === 'ALL' ? '全職業' : cls}
             </button>
+          ))}
+        </div>
+
+        <div className="codex-filter-group">
+          <span className="codex-filter-label">模式／定位</span>
+          {(
+            [
+              { id: 'ALL', label: '全部模式' },
+              { id: 'CORE', label: '深度核心 (23)' },
+              { id: 'PVE_SS', label: 'PvE SS' },
+              { id: 'PVP_TOP', label: 'PvP S/SS' },
+            ] as const
+          ).map((f) => (
             <button
+              key={f.id}
               type="button"
-              className={`chip ${focusFilter === 'CORE' ? 'active' : ''}`}
-              onClick={() => setFocusFilter('CORE')}
+              className={`chip ${focusFilter === f.id ? 'active' : ''}`}
+              onClick={() => setFocusFilter(f.id)}
             >
-              深度攻略核心 (23)
+              {f.label}
             </button>
+          ))}
+          {E7_ROLE_TAGS.filter((r) => r.id !== 'ALL').map((r) => (
             <button
+              key={r.id}
               type="button"
-              className={`chip ${focusFilter === 'PVE_SS' ? 'active' : ''}`}
-              onClick={() => setFocusFilter('PVE_SS')}
+              className={`chip ${roleTag === r.id ? 'active' : ''}`}
+              onClick={() => setRoleTag((curr) => (curr === r.id ? 'ALL' : r.id))}
             >
-              PvE SS
+              {r.label}
             </button>
-            <button
-              type="button"
-              className={`chip ${focusFilter === 'PVP_TOP' ? 'active' : ''}`}
-              onClick={() => setFocusFilter('PVP_TOP')}
-            >
-              PvP S/SS
-            </button>
-          </div>
-          <div className="chip-row" role="group" aria-label="屬性篩選">
-            {(['ALL', '火焰', '寒氣', '自然', '光明', '黑暗'] as const).map((elName) => (
-              <button
-                key={elName}
-                type="button"
-                className={`chip ${elemFilter === elName ? 'active' : ''}`}
-                onClick={() => setElemFilter(elName)}
-              >
-                {elName === 'ALL' ? '全屬性' : elName}
-              </button>
-            ))}
-          </div>
+          ))}
         </div>
       </div>
 
@@ -844,13 +1117,14 @@ export function EpicSevenSkillCodexPanel({
               className="codex-search-input"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="搜尋英雄或機制（限速／穿防減半／抗暴／必搶一速／禁復活）"
+              placeholder="搜尋英雄中英文名或機制（限速／穿防減半／抗暴／禁復活）"
               aria-label="搜尋第七史詩英雄或技能機制"
             />
           </div>
           <div className="codex-list-scroll" role="listbox" aria-label="英雄列表">
             {filtered.map((h) => {
               const owned = isEntryOwned(h.name, ownedNames);
+              const imp = getHeroImprintEntry(h.enName);
               return (
                 <button
                   key={h.id}
@@ -861,14 +1135,17 @@ export function EpicSevenSkillCodexPanel({
                   onClick={() => setSelectedId(h.id)}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                    <strong style={{ fontSize: 'var(--text-sm)' }}>{h.name}</strong>
+                    <strong style={{ fontSize: 'var(--text-sm)' }}>
+                      {h.name}
+                      {imp ? ` (${imp.rarity}★)` : ''}
+                    </strong>
                     <span className={`badge ${owned ? 'badge-success' : 'badge-neutral'}`}>
                       {owned ? '已持有' : '未持有'}
                     </span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>
                     <span>
-                      {h.element} · {h.heroClass}
+                      {h.element} · {h.heroClass.split('（')[0]}
                     </span>
                     <span>
                       PvE {h.pveTier} · PvP {h.pvpTier}
@@ -879,7 +1156,7 @@ export function EpicSevenSkillCodexPanel({
             })}
             {filtered.length === 0 && (
               <p className="muted-note" style={{ padding: 12 }}>
-                找不到符合條件的英雄，請調整篩選條件。
+                找不到符合條件的英雄，請點「重設篩選」或調整條件。
               </p>
             )}
           </div>
@@ -895,12 +1172,13 @@ export function EpicSevenSkillCodexPanel({
                 </span>
               </h3>
               <p className="mono" style={{ margin: '6px 0 0', fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>
+                {activeImprintEntry ? `${activeImprintEntry.rarity}★ · ` : ''}
                 {active.element} · {active.heroClass} ｜ {active.baseStats}
               </p>
             </div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
               <span className={`badge ${activeOwned ? 'badge-success' : 'badge-neutral'}`}>
-                {activeOwned ? '已持有' : '未持有'}
+                {activeOwned ? `已持有${ownedGrade && ownedGrade !== '無' ? ` · ${ownedGrade}` : ''}` : '未持有'}
               </span>
               <span className="badge badge-info">PvE {active.pveTier}</span>
               <span className="badge badge-gold">PvP {active.pvpTier}</span>
@@ -916,6 +1194,52 @@ export function EpicSevenSkillCodexPanel({
               )}
             </div>
           </div>
+
+          {activeImprintEntry && (
+            <div className="skill-card-box">
+              <div className="skill-card-head">
+                <span className="skill-card-title">
+                  記憶刻印集中（E ～ SSS）｜加成屬性：{activeImprintEntry.typeLabel}
+                </span>
+                <span className="badge badge-accent">
+                  {activeImprintEntry.rarity}★ 實機數據（起跳{' '}
+                  {activeImprintEntry.rarity === 5 ? 'B' : activeImprintEntry.rarity === 4 ? 'C' : 'D'} 階）
+                </span>
+              </div>
+              <div className="imprint-grid" style={{ marginTop: 4 }}>
+                {IMPRINT_GRADES.filter((g): g is Exclude<ImprintGrade, '無'> => g !== '無').map(
+                  (grade) => {
+                    const val = activeImprintEntry.grades[grade];
+                    const isCurrent = ownedGrade === grade;
+                    return (
+                      <div
+                        key={grade}
+                        className={`imprint-cell ${isCurrent ? 'active' : ''}`}
+                        style={{ opacity: typeof val === 'number' ? 1 : 0.4 }}
+                      >
+                        <span
+                          className="mono"
+                          style={{
+                            fontSize: '11px',
+                            fontWeight: 700,
+                            color: isCurrent ? 'var(--accent-active)' : 'var(--text-muted)',
+                          }}
+                        >
+                          {grade}
+                          {isCurrent ? ' ★' : ''}
+                        </span>
+                        <strong className="mono" style={{ fontSize: '13px' }}>
+                          {typeof val === 'number'
+                            ? formatImprintBonus(activeImprintEntry.type, val)
+                            : '—'}
+                        </strong>
+                      </div>
+                    );
+                  }
+                )}
+              </div>
+            </div>
+          )}
 
           <div className="skill-card-box">
             <div className="skill-card-head">

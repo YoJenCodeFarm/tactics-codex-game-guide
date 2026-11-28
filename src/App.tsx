@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
+import { AskAdvisorView } from './components/AskAdvisorView';
 import { EpicSevenView } from './components/EpicSevenView';
 import {
   CalendarSyncIcon,
+  MessageAskIcon,
   SecurityShieldIcon,
   StarEmblemIcon,
   SunMoonIcon,
@@ -17,7 +19,7 @@ import { computeScheduleStatus } from './engines/scheduleEngine';
 import type { GameId } from './security/schema';
 import { useAccountStore } from './state/useAccountStore';
 
-type ActiveRoute = GameId | 'updates' | 'security';
+type ActiveRoute = GameId | 'advisor' | 'updates' | 'security';
 
 export default function App() {
   const [route, setRoute] = useState<ActiveRoute>('star-savior');
@@ -125,6 +127,11 @@ export default function App() {
           title: '第七史詩（Epic Seven）',
           sub: scheduleMap['epic-seven']?.effectiveVersion || '2026 秋季 RTA',
         };
+      case 'advisor':
+        return {
+          title: '互動戰術詢問室',
+          sub: '持有角動態配隊 × 556 圖鑑問答 × Antigravity 提問包',
+        };
       case 'updates':
         return {
           title: '版本更新排程中心',
@@ -147,7 +154,7 @@ export default function App() {
           </div>
           <div>
             <div className="brand-title">星軌攻略中樞</div>
-            <div className="brand-subtitle">Tactics Codex · 繁中版</div>
+            <div className="brand-subtitle">Tactics Codex v1.2 · 繁中</div>
           </div>
         </div>
 
@@ -202,8 +209,21 @@ export default function App() {
         </div>
 
         <div>
-          <div className="nav-section-label">版本同步與資產安全</div>
+          <div className="nav-section-label">戰術詢問與系統維護</div>
           <nav className="nav-list">
+            <button
+              type="button"
+              className="nav-item"
+              aria-current={route === 'advisor' ? 'page' : undefined}
+              onClick={() => setRoute('advisor')}
+            >
+              <MessageAskIcon size={17} />
+              <div className="nav-item-meta">
+                <span className="nav-item-name">戰術詢問室</span>
+                <span className="nav-item-ver">即時問答＋打包問 Antigravity</span>
+              </div>
+            </button>
+
             <button
               type="button"
               className="nav-item"
@@ -213,7 +233,7 @@ export default function App() {
               <CalendarSyncIcon size={17} />
               <div className="nav-item-meta">
                 <span className="nav-item-name">版本更新排程</span>
-                <span className="nav-item-ver">維護倒數與校準登錄</span>
+                <span className="nav-item-ver">覆蓋率圖表與新角偵測</span>
               </div>
             </button>
 
@@ -251,6 +271,14 @@ export default function App() {
             <span className="badge badge-accent">{activeTitle.sub}</span>
           </div>
           <div className="topbar-actions">
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => setRoute('advisor')}
+            >
+              <MessageAskIcon size={15} />
+              <span>戰術詢問</span>
+            </button>
             <button
               type="button"
               className="btn btn-sm"
@@ -302,6 +330,10 @@ export default function App() {
               onExportSingleGameJson={exportSingleGameJson}
               onNotify={notify}
             />
+          )}
+
+          {route === 'advisor' && (
+            <AskAdvisorView account={account} onNotify={notify} />
           )}
 
           {route === 'updates' && (
@@ -366,6 +398,15 @@ export default function App() {
         >
           <SwordShieldIcon size={18} />
           <span>七史</span>
+        </button>
+        <button
+          type="button"
+          className="mobile-nav-btn"
+          aria-current={route === 'advisor' ? 'page' : undefined}
+          onClick={() => setRoute('advisor')}
+        >
+          <MessageAskIcon size={18} />
+          <span>詢問</span>
         </button>
         <button
           type="button"

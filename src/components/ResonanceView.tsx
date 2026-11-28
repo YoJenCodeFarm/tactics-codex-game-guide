@@ -15,17 +15,23 @@ import {
   type ResonanceDamageInput,
 } from '../engines/resonanceMath';
 import type { CustomCodexCharacter, GameId, ResonanceCrew } from '../security/schema';
+import { HorizontalBarChart } from './DataCharts';
+import { DynamicTeamBuilder } from './DynamicTeamBuilder';
 import { FribbelsImportPanel } from './FribbelsImportPanel';
+import { GearBuilderPanel } from './GearBuilderPanel';
 import {
   BookCodexIcon,
   CalculatorIcon,
   CrossedSwordsIcon,
   LayersIcon,
+  TimelineClockIcon,
   UsersRosterIcon,
+  WrenchGearIcon,
 } from './Icons';
 import { ResonanceSkillCodexPanel } from './SkillCodexPanel';
+import { TimelineSequencer } from './TimelineSequencer';
 
-type ResTab = 'cycle' | 'codex' | 'pve' | 'pvp' | 'roster';
+type ResTab = 'cycle' | 'codex' | 'pve' | 'pvp' | 'roster' | 'gear' | 'sequencer';
 
 interface Props {
   roster: ResonanceCrew[];
@@ -51,9 +57,11 @@ export function ResonanceView({
 }: Props) {
   const [tab, setTab] = useState<ResTab>('cycle');
   const [codexFocusName, setCodexFocusName] = useState<string | null>(null);
+  const [sequencerNames, setSequencerNames] = useState<string[] | undefined>(undefined);
   const [selectedTeamId, setSelectedTeamId] = useState(RESONANCE_TEAMS[0].id);
   const [useAltVariant, setUseAltVariant] = useState(false);
   const [rarityFilter, setRarityFilter] = useState<'ALL' | 'SSR' | 'SR' | 'R'>('ALL');
+  const [posFilter, setPosFilter] = useState<'ALL' | '前排' | '中排' | '後排'>('ALL');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [newName, setNewName] = useState('');
   const [newRarity, setNewRarity] = useState<'SSR' | 'SR' | 'R'>('SSR');
@@ -95,9 +103,25 @@ export function ResonanceView({
   );
 
   const filteredRoster = useMemo(
-    () => (rarityFilter === 'ALL' ? roster : roster.filter((c) => c.rarity === rarityFilter)),
-    [roster, rarityFilter]
+    () =>
+      roster.filter((c) => {
+        if (rarityFilter !== 'ALL' && c.rarity !== rarityFilter) return false;
+        if (posFilter !== 'ALL' && c.position !== posFilter) return false;
+        return true;
+      }),
+    [roster, rarityFilter, posFilter]
   );
+
+  const openCodexFor = (name: string) => {
+    setCodexFocusName(name);
+    setTab('codex');
+  };
+
+  const sendToSequencer = (names: string[]) => {
+    setSequencerNames(names);
+    setTab('sequencer');
+    onNotify(`已將「${names.join('、')}」送入雷索納斯牌序排軸器！`);
+  };
 
   const handleAddCrew = (e: React.FormEvent) => {
     e.preventDefault();
@@ -126,7 +150,7 @@ export function ResonanceView({
           onClick={() => setTab('cycle')}
         >
           <CalculatorIcon size={16} />
-          費用冷卻循環、乘區與 S1 決策
+          費用循環與圖表
         </button>
         <button
           type="button"
@@ -136,7 +160,7 @@ export function ResonanceView({
           onClick={() => setTab('codex')}
         >
           <BookCodexIcon size={16} />
-          全 {RESONANCE_SKILL_CODEX.length + resCustomCount} 名乘員圖鑑（含未持有）
+          全 {RESONANCE_SKILL_CODEX.length + resCustomCount} 名圖鑑
         </button>
         <button
           type="button"
@@ -146,7 +170,7 @@ export function ResonanceView({
           onClick={() => setTab('pve')}
         >
           <LayersIcon size={16} />
-          PvE｜三隊與自動戰鬥三層架構
+          PvE 動態配隊
         </button>
         <button
           type="button"
@@ -156,7 +180,7 @@ export function ResonanceView({
           onClick={() => setTab('pvp')}
         >
           <CrossedSwordsIcon size={16} />
-          深度演算／競速與 PvP 邊界說明
+          高難演算／PvP邊界
         </button>
         <button
           type="button"
@@ -166,7 +190,27 @@ export function ResonanceView({
           onClick={() => setTab('roster')}
         >
           <UsersRosterIcon size={16} />
-          我的 {roster.length} 名乘員與裝備詞條
+          我的乘員庫 ({roster.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'gear'}
+          className="tab-btn"
+          onClick={() => setTab('gear')}
+        >
+          <WrenchGearIcon size={16} />
+          裝備與配裝器
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'sequencer'}
+          className="tab-btn"
+          onClick={() => setTab('sequencer')}
+        >
+          <TimelineClockIcon size={16} />
+          牌序排軸器
         </button>
       </div>
 
@@ -318,6 +362,31 @@ export function ResonanceView({
                 <span className="stat-sub">小紅帽操作底線：波羅不可陣亡</span>
               </div>
             </div>
+
+            <HorizontalBarChart
+              title="單輪卡牌費用供需視覺比較"
+              subtitle="產費＋減費節省若高於或等於總耗費，即可無斷檔連發隊長技"
+              data={[
+                {
+                  label: '單輪技能直接產費',
+                  value: cycleInput.costGeneratedPerCycle,
+                  displayValue: `+${cycleInput.costGeneratedPerCycle} 費`,
+                  accent: 'ok',
+                },
+                {
+                  label: '星花《繁星》減費節省',
+                  value: cycleInput.hasStarflowerReduce ? 3 : 0,
+                  displayValue: cycleInput.hasStarflowerReduce ? '+3 費等效' : '0 費（未帶星花）',
+                  accent: 'info',
+                },
+                {
+                  label: '單輪主力耗費需求',
+                  value: cycleInput.costConsumedPerCycle,
+                  displayValue: `-${cycleInput.costConsumedPerCycle} 費`,
+                  accent: cycleResult.netCostPerCycle >= 0 ? 'primary' : 'danger',
+                },
+              ]}
+            />
           </section>
 
           <section className="card">
@@ -474,6 +543,13 @@ export function ResonanceView({
 
       {tab === 'pve' && (
         <>
+          <DynamicTeamBuilder
+            gameId="resonance"
+            mode="pve"
+            resRoster={roster}
+            onOpenCodex={openCodexFor}
+            onSendToSequencer={sendToSequencer}
+          />
           <section className="card">
             <div className="card-header">
               <div>
@@ -664,65 +740,89 @@ export function ResonanceView({
       )}
 
       {tab === 'pvp' && (
-        <section className="card">
-          <div className="card-header">
-            <div>
-              <h2 className="card-title">PvP 邊界說明與高難競速（深度演算／長期抽卡規劃）</h2>
-              <p className="card-desc">不強行套用其他遊戲的競技場模板：台服《雷索納斯》核心為即時卡牌 PvE、商路經營與高難關卡。</p>
-            </div>
-            <span className="badge badge-info">無傳統即時 PvP 競技場</span>
-          </div>
-
-          <div className="callout">
-            <strong>為何本遊戲不設 PvP 強度榜？</strong>
-            《雷索納斯》台服無傳統玩家即時對戰競技場，遊戲資源與強度檢定完全集中於「高難首領週轉」、「深度演算高免傷機制對策」與「跑商疲勞效率」。因此將常規三隊 PvE 與特殊高難對策／長期抽卡分開呈現。
-          </div>
-
-          <div className="grid-3">
-            <div className="stat-box">
-              <span className="badge badge-accent">深度演算高免傷對策</span>
-              <strong style={{ marginTop: '6px' }}>SR 塞西爾（精神傷害）</strong>
-              <span className="stat-sub">面對物理／常規屬性高額免傷之深度演算關卡，直接啟用倉庫內的塞西爾破防壁。</span>
-            </div>
-            <div className="stat-box">
-              <span className="badge badge-accent">高頻斬裂破盾備援</span>
-              <strong style={{ marginTop: '6px' }}>2 覺醒 SR 奈彌</strong>
-              <span className="stat-sub">針對需要高頻【斬裂】段數擊破護盾的特殊機制首領上陣替補。</span>
-            </div>
-            <div className="stat-box">
-              <span className="badge badge-ok">長期抽卡鎖定目標</span>
-              <strong style={{ marginTop: '6px' }}>奧莉薇恩（女僕）＞ 伊卡菈 ／ 朵拉彌絲</strong>
-              <span className="stat-sub">奧莉薇恩同時為小紅帽頂配「蕾克低標隊」與真咲體系的關鍵產費核心。</span>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {tab === 'roster' && (
         <>
-          <FribbelsImportPanel
-            fixedGameId="resonance"
-            onApplyImport={onApplyFribbelsImport}
-            onExportGameJson={onExportSingleGameJson}
-            onNotify={onNotify}
+          <DynamicTeamBuilder
+            gameId="resonance"
+            mode="pvp"
+            resRoster={roster}
+            onOpenCodex={openCodexFor}
+            onSendToSequencer={sendToSequencer}
           />
           <section className="card">
             <div className="card-header">
               <div>
-                <h2 className="card-title">我的 29 名乘員庫與裝備詞條管理</h2>
+                <h2 className="card-title">PvP 邊界說明與高難競速（深度演算／長期抽卡規劃）</h2>
+                <p className="card-desc">不強行套用其他遊戲的競技場模板：台服《雷索納斯》核心為即時卡牌 PvE、商路經營與高難關卡。</p>
+              </div>
+              <span className="badge badge-info">無傳統即時 PvP 競技場</span>
+            </div>
+
+            <div className="callout">
+              <strong>為何本遊戲不設 PvP 強度榜？</strong>
+              《雷索納斯》台服無傳統玩家即時對戰競技場，遊戲資源與強度檢定完全集中於「高難首領週轉」、「深度演算高免傷機制對策」與「跑商疲勞效率」。因此將常規三隊 PvE 與特殊高難對策／長期抽卡分開呈現。
+            </div>
+
+            <div className="grid-3">
+              <div className="stat-box">
+                <span className="badge badge-accent">深度演算高免傷對策</span>
+                <strong style={{ marginTop: '6px' }}>SR 塞西爾（精神傷害）</strong>
+                <span className="stat-sub">面對物理／常規屬性高額免傷之深度演算關卡，直接啟用倉庫內的塞西爾破防壁。</span>
+              </div>
+              <div className="stat-box">
+                <span className="badge badge-accent">高頻斬裂破盾備援</span>
+                <strong style={{ marginTop: '6px' }}>2 覺醒 SR 奈彌</strong>
+                <span className="stat-sub">針對需要高頻【斬裂】段數擊破護盾的特殊機制首領上陣替補。</span>
+              </div>
+              <div className="stat-box">
+                <span className="badge badge-ok">長期抽卡鎖定目標</span>
+                <strong style={{ marginTop: '6px' }}>奧莉薇恩（女僕）＞ 伊卡菈 ／ 朵拉彌絲</strong>
+                <span className="stat-sub">奧莉薇恩同時為小紅帽頂配「蕾克低標隊」與真咲體系的關鍵產費核心。</span>
+              </div>
+            </div>
+          </section>
+        </>
+      )}
+
+      {tab === 'roster' && (
+        <>
+          <section className="card">
+            <div className="card-header">
+              <div>
+                <h2 className="card-title">我的乘員庫管理（共 {roster.length} 名｜與裝備配裝分頁獨立）</h2>
                 <p className="card-desc">
-                  已預載 4 SSR、12 SR、13 R 完整盤點；支援即時更新等級、共振（0–5）、覺醒（0–5）及武器／防具／裝飾詞條。
+                  管理等級、共振（0–5）與覺醒（0–5）；裝備配裝器與 JSON 批次匯入已分離至專屬【裝備與配裝器】分頁。
                 </p>
               </div>
-              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                onClick={() => setTab('gear')}
+              >
+                前往獨立裝備與配裝器 →
+              </button>
+            </div>
+
+            <div className="codex-filter-bar">
+              <div className="codex-filter-group">
+                <span className="codex-filter-label">稀有度／位</span>
                 {(['ALL', 'SSR', 'SR', 'R'] as const).map((r) => (
                   <button
                     key={r}
                     type="button"
-                    className={`btn btn-sm ${rarityFilter === r ? 'btn-primary' : ''}`}
+                    className={`chip ${rarityFilter === r ? 'active' : ''}`}
                     onClick={() => setRarityFilter(r)}
                   >
                     {r === 'ALL' ? `全部 (${roster.length})` : r}
+                  </button>
+                ))}
+                {(['ALL', '前排', '中排', '後排'] as const).map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    className={`chip ${posFilter === p ? 'active' : ''}`}
+                    onClick={() => setPosFilter(p)}
+                  >
+                    {p === 'ALL' ? '全站位' : p}
                   </button>
                 ))}
               </div>
@@ -932,6 +1032,33 @@ export function ResonanceView({
           </section>
         </>
       )}
+
+      {tab === 'gear' && (
+        <>
+          <GearBuilderPanel
+            gameId="resonance"
+            resRoster={roster}
+            onUpdateResonance={onUpdateCrew}
+            onNotify={onNotify}
+          />
+          <FribbelsImportPanel
+            fixedGameId="resonance"
+            onApplyImport={onApplyFribbelsImport}
+            onExportGameJson={onExportSingleGameJson}
+            onNotify={onNotify}
+          />
+        </>
+      )}
+
+      {tab === 'sequencer' && (
+        <TimelineSequencer
+          key={(sequencerNames ?? []).join('|') || 'default'}
+          gameId="resonance"
+          initialNames={sequencerNames}
+          resRoster={roster}
+        />
+      )}
     </div>
   );
 }
+

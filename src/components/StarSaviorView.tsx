@@ -10,17 +10,23 @@ import { STAR_SAVIOR_SKILL_CODEX } from '../data/starSaviorSkills';
 import type { FribbelsImportPreview, ImportMergeMode } from '../engines/fribbelsImporter';
 import { calculateStarSaviorDamage, type StarSaviorCalcInput } from '../engines/starSaviorMath';
 import type { CustomCodexCharacter, GameId, StarSaviorUnit } from '../security/schema';
+import { HorizontalBarChart } from './DataCharts';
+import { DynamicTeamBuilder } from './DynamicTeamBuilder';
 import { FribbelsImportPanel } from './FribbelsImportPanel';
+import { GearBuilderPanel } from './GearBuilderPanel';
 import {
   BookCodexIcon,
   CalculatorIcon,
   CrossedSwordsIcon,
   LayersIcon,
+  TimelineClockIcon,
   UsersRosterIcon,
+  WrenchGearIcon,
 } from './Icons';
 import { StarSaviorSkillCodexPanel } from './SkillCodexPanel';
+import { TimelineSequencer } from './TimelineSequencer';
 
-type StarTab = 'formula' | 'codex' | 'pve' | 'pvp' | 'roster';
+type StarTab = 'formula' | 'codex' | 'pve' | 'pvp' | 'roster' | 'gear' | 'sequencer';
 
 interface Props {
   roster: StarSaviorUnit[];
@@ -106,8 +112,11 @@ export function StarSaviorView({
 }: Props) {
   const [tab, setTab] = useState<StarTab>('formula');
   const [codexFocusName, setCodexFocusName] = useState<string | null>(null);
+  const [sequencerNames, setSequencerNames] = useState<string[] | undefined>(undefined);
   const [calcInput, setCalcInput] = useState<StarSaviorCalcInput>(PRESET_BUILDS[0].input);
   const [tierFilter, setTierFilter] = useState<'ALL' | 'SSS' | 'SS' | 'S' | 'A'>('ALL');
+  const [elemFilter, setElemFilter] = useState<string>('ALL');
+  const [roleFilter, setRoleFilter] = useState<string>('ALL');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [newName, setNewName] = useState('');
   const [newElement, setNewElement] = useState('秩序');
@@ -122,14 +131,31 @@ export function StarSaviorView({
   );
 
   const filteredRoster = useMemo(
-    () => (tierFilter === 'ALL' ? roster : roster.filter((u) => u.tierPvE === tierFilter)),
-    [roster, tierFilter]
+    () =>
+      roster.filter((u) => {
+        if (tierFilter !== 'ALL' && u.tierPvE !== tierFilter) return false;
+        if (elemFilter !== 'ALL' && u.element !== elemFilter) return false;
+        if (roleFilter !== 'ALL' && !u.role.startsWith(roleFilter)) return false;
+        return true;
+      }),
+    [roster, tierFilter, elemFilter, roleFilter]
   );
 
   const sssOwnedCount = useMemo(
     () => roster.filter((u) => u.tierPvE === 'SSS').length,
     [roster]
   );
+
+  const openCodexFor = (name: string) => {
+    setCodexFocusName(name);
+    setTab('codex');
+  };
+
+  const sendToSequencer = (names: string[]) => {
+    setSequencerNames(names);
+    setTab('sequencer');
+    onNotify(`已將「${names.join('、')}」送入星之拯救者實戰排軸器！`);
+  };
 
   const handleQuickAdd = (e: React.FormEvent) => {
     e.preventDefault();
@@ -160,7 +186,7 @@ export function StarSaviorView({
           onClick={() => setTab('formula')}
         >
           <CalculatorIcon size={16} />
-          底層公式與 DPT 計算器
+          公式與 DPT 圖表
         </button>
         <button
           type="button"
@@ -170,7 +196,7 @@ export function StarSaviorView({
           onClick={() => setTab('codex')}
         >
           <BookCodexIcon size={16} />
-          全 {STAR_SAVIOR_SKILL_CODEX.length + ssCustomCount} 名 SSR 技能圖鑑（含未持有）
+          全 {STAR_SAVIOR_SKILL_CODEX.length + ssCustomCount} 名圖鑑
         </button>
         <button
           type="button"
@@ -180,7 +206,7 @@ export function StarSaviorView({
           onClick={() => setTab('pve')}
         >
           <LayersIcon size={16} />
-          PvE｜星穹 S8 與推關路線
+          PvE 動態配隊
         </button>
         <button
           type="button"
@@ -190,7 +216,7 @@ export function StarSaviorView({
           onClick={() => setTab('pvp')}
         >
           <CrossedSwordsIcon size={16} />
-          PvP｜聖鎧策略戰專區
+          PvP 聖鎧配隊
         </button>
         <button
           type="button"
@@ -200,7 +226,27 @@ export function StarSaviorView({
           onClick={() => setTab('roster')}
         >
           <UsersRosterIcon size={16} />
-          我的 {roster.length} 名 SSR 與信源檢核
+          我的角色庫 ({roster.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'gear'}
+          className="tab-btn"
+          onClick={() => setTab('gear')}
+        >
+          <WrenchGearIcon size={16} />
+          裝備與配裝器
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'sequencer'}
+          className="tab-btn"
+          onClick={() => setTab('sequencer')}
+        >
+          <TimelineClockIcon size={16} />
+          實戰排軸器
         </button>
       </div>
 
@@ -441,6 +487,19 @@ export function StarSaviorView({
               </div>
             </div>
 
+            <HorizontalBarChart
+              title="單回合等效傷害倍數視覺圖（DPT Ratio）"
+              subtitle="條形長度直觀呈現同等詞條下的純機制輸出天花板（越高代表星穹高防首領越強勢）"
+              maxValue={2.3}
+              data={STAR_SAVIOR_DPT_BENCHMARKS.map((row) => ({
+                label: row.name,
+                subLabel: row.build,
+                value: row.dptRatio,
+                displayValue: `${row.dptRatio.toFixed(2)}×`,
+                accent: row.dptRatio >= 1.8 ? 'ok' : row.dptRatio >= 1.3 ? 'primary' : 'info',
+              }))}
+            />
+
             <div className="table-wrap">
               <table className="data-table">
                 <thead>
@@ -484,6 +543,13 @@ export function StarSaviorView({
 
       {tab === 'pve' && (
         <>
+          <DynamicTeamBuilder
+            gameId="star-savior"
+            mode="pve"
+            ssRoster={roster}
+            onOpenCodex={openCodexFor}
+            onSendToSequencer={sendToSequencer}
+          />
           <section className="card">
             <div className="card-header">
               <div>
@@ -610,75 +676,114 @@ export function StarSaviorView({
       )}
 
       {tab === 'pvp' && (
-        <section className="card">
-          <div className="card-header">
-            <div>
-              <h2 className="card-title">PvP｜聖鎧策略戰與即時競技場（獨立評價體系）</h2>
-              <p className="card-desc">
-                嚴格與 PvE 拆開評估！韓／日／亞伺服器合併後，先手控條、抗暴反擊與單體秒殺價值遠高於長線破韌。
-              </p>
-            </div>
-            <span className="badge badge-danger">PvP 獨立體系</span>
-          </div>
-
-          <div className="callout callout-warn">
-            <strong>為何 PvE 與 PvP 不可混用榜單？</strong>
-            例如<strong>希爾德</strong>因 S2 僅自體免疫在 PvE 降為 A 級停練，但在聖鎧策略戰能穩站前排吸收控制與爆發（PvP SS）；<strong>卡奈莉亞</strong>與<strong>賽拉</strong>亦在 PvP 具備遠高於星穹單體王的壓制力。
-          </div>
-
-          <div className="grid-3">
-            {STAR_SAVIOR_PVP_META.map((item) => (
-              <article key={item.archetype} className="stat-box" style={{ gap: '10px' }}>
-                <strong>{item.archetype}</strong>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                  {item.coreUnits.map((u) => (
-                    <span key={u} className="badge badge-accent">
-                      {u}
-                    </span>
-                  ))}
-                </div>
-                <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-secondary)' }}>
-                  <strong>致勝軸：</strong> {item.winCondition}
-                </p>
-                <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-muted)' }}>
-                  <strong>反制要點：</strong> {item.counterTip}
-                </p>
-              </article>
-            ))}
-          </div>
-
-          <div className="callout">
-            <strong>每日聖鎧策略戰票券與防守建議：</strong>
-            每 4 小時恢復 1 張入場券，解每日順手消耗避免溢出；進攻隊可依對手陣容動態切換賽拉先手核爆或水著露娜反擊隊，防守隊優先配置「白珍珠·露娜＋婚紗卡蜜＋星光華爾滋＋希爾德」防對手一波清場。
-          </div>
-        </section>
-      )}
-
-      {tab === 'roster' && (
         <>
-          <FribbelsImportPanel
-            fixedGameId="star-savior"
-            onApplyImport={onApplyFribbelsImport}
-            onExportGameJson={onExportSingleGameJson}
-            onNotify={onNotify}
+          <DynamicTeamBuilder
+            gameId="star-savior"
+            mode="pvp"
+            ssRoster={roster}
+            onOpenCodex={openCodexFor}
+            onSendToSequencer={sendToSequencer}
           />
           <section className="card">
             <div className="card-header">
               <div>
-                <h2 className="card-title">我的 SSR 角色池、突破與星辰檔案／裝備管理</h2>
+                <h2 className="card-title">PvP｜聖鎧策略戰與即時競技場（獨立評價體系）</h2>
                 <p className="card-desc">
-                  已完整匯入帳號現有 {roster.length} 名 SSR（全版本 {sssOwnedCount} 位 SSS 人權全齊）；點擊任一角色可即時更新突破星數、星辰檔案與裝備套裝並自動保存。
+                  嚴格與 PvE 拆開評估！韓／日／亞伺服器合併後，先手控條、抗暴反擊與單體秒殺價值遠高於長線破韌。
+                </p>
+              </div>
+              <span className="badge badge-danger">PvP 獨立體系</span>
+            </div>
+
+            <div className="callout callout-warn">
+              <strong>為何 PvE 與 PvP 不可混用榜單？</strong>
+              例如<strong>希爾德</strong>因 S2 僅自體免疫在 PvE 降為 A 級停練，但在聖鎧策略戰能穩站前排吸收控制與爆發（PvP SS）；<strong>卡奈莉亞</strong>與<strong>賽拉</strong>亦在 PvP 具備遠高於星穹單體王的壓制力。
+            </div>
+
+            <div className="grid-3">
+              {STAR_SAVIOR_PVP_META.map((item) => (
+                <article key={item.archetype} className="stat-box" style={{ gap: '10px' }}>
+                  <strong>{item.archetype}</strong>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                    {item.coreUnits.map((u) => (
+                      <span key={u} className="badge badge-accent">
+                        {u}
+                      </span>
+                    ))}
+                  </div>
+                  <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-secondary)' }}>
+                    <strong>致勝軸：</strong> {item.winCondition}
+                  </p>
+                  <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-muted)' }}>
+                    <strong>反制要點：</strong> {item.counterTip}
+                  </p>
+                </article>
+              ))}
+            </div>
+
+            <div className="callout">
+              <strong>每日聖鎧策略戰票券與防守建議：</strong>
+              每 4 小時恢復 1 張入場券，解每日順手消耗避免溢出；進攻隊可依對手陣容動態切換賽拉先手核爆或水著露娜反擊隊，防守隊優先配置「白珍珠·露娜＋婚紗卡蜜＋星光華爾滋＋希爾德」防對手一波清場。
+            </div>
+          </section>
+        </>
+      )}
+
+      {tab === 'roster' && (
+        <>
+          <section className="card">
+            <div className="card-header">
+              <div>
+                <h2 className="card-title">我的 SSR 角色庫與突破管理（與裝備配裝分頁獨立）</h2>
+                <p className="card-desc">
+                  已匯入現有 {roster.length} 名 SSR（全版本 {sssOwnedCount} 位 SSS 人權全齊）；裝備試裝與 JSON 批次匯入已移至專屬【裝備與配裝器】分頁。
                 </p>
               </div>
               <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-primary"
+                  onClick={() => setTab('gear')}
+                >
+                  前往獨立裝備與配裝器 →
+                </button>
+              </div>
+            </div>
+
+            <div className="codex-filter-bar">
+              <div className="codex-filter-group">
+                <span className="codex-filter-label">PvE 梯隊</span>
                 {(['ALL', 'SSS', 'SS', 'S', 'A'] as const).map((t) => (
                   <button
                     key={t}
                     type="button"
-                    className={`btn btn-sm ${tierFilter === t ? 'btn-primary' : ''}`}
+                    className={`chip ${tierFilter === t ? 'active' : ''}`}
                     onClick={() => setTierFilter(t)}
                   >
                     {t === 'ALL' ? `全部 (${roster.length})` : `PvE ${t}`}
+                  </button>
+                ))}
+              </div>
+              <div className="codex-filter-group">
+                <span className="codex-filter-label">屬性／職業</span>
+                {(['ALL', '秩序', '混沌', '星', '月', '太陽'] as const).map((el) => (
+                  <button
+                    key={el}
+                    type="button"
+                    className={`chip ${elemFilter === el ? 'active' : ''}`}
+                    onClick={() => setElemFilter(el)}
+                  >
+                    {el === 'ALL' ? '全屬性' : el}
+                  </button>
+                ))}
+                {(['ALL', '突擊', '刺客', '遊俠', '法師', '支援', '防禦'] as const).map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    className={`chip ${roleFilter === r ? 'active' : ''}`}
+                    onClick={() => setRoleFilter(r)}
+                  >
+                    {r === 'ALL' ? '全職業' : r}
                   </button>
                 ))}
               </div>
@@ -887,6 +992,33 @@ export function StarSaviorView({
           </section>
         </>
       )}
+
+      {tab === 'gear' && (
+        <>
+          <GearBuilderPanel
+            gameId="star-savior"
+            ssRoster={roster}
+            onUpdateStarSavior={onUpdateUnit}
+            onNotify={onNotify}
+          />
+          <FribbelsImportPanel
+            fixedGameId="star-savior"
+            onApplyImport={onApplyFribbelsImport}
+            onExportGameJson={onExportSingleGameJson}
+            onNotify={onNotify}
+          />
+        </>
+      )}
+
+      {tab === 'sequencer' && (
+        <TimelineSequencer
+          key={(sequencerNames ?? []).join('|') || 'default'}
+          gameId="star-savior"
+          initialNames={sequencerNames}
+          ssRoster={roster}
+        />
+      )}
     </div>
   );
 }
+

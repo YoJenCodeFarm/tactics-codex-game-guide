@@ -1,5 +1,10 @@
 import { useMemo, useState } from 'react';
 import { E7_PVE_MODULES, E7_PVP_ARCHETYPES, E7_SKILL_PRESETS } from '../data/epicSevenData';
+import {
+  computeImprintDelta,
+  IMPRINT_GRADES,
+  type ImprintGrade,
+} from '../data/epicSevenImprints';
 import { EPIC_SEVEN_SKILL_CODEX } from '../data/epicSevenSkills';
 import type { FribbelsImportPreview, ImportMergeMode } from '../engines/fribbelsImporter';
 import {
@@ -15,17 +20,23 @@ import type {
   EpicSevenHero,
   GameId,
 } from '../security/schema';
+import { SpeedRngRangeChart } from './DataCharts';
+import { DynamicTeamBuilder } from './DynamicTeamBuilder';
 import { FribbelsImportPanel } from './FribbelsImportPanel';
+import { GearBuilderPanel } from './GearBuilderPanel';
 import {
   BookCodexIcon,
   CalculatorIcon,
   CrossedSwordsIcon,
   LayersIcon,
+  TimelineClockIcon,
   UsersRosterIcon,
+  WrenchGearIcon,
 } from './Icons';
 import { EpicSevenSkillCodexPanel } from './SkillCodexPanel';
+import { TimelineSequencer } from './TimelineSequencer';
 
-type E7Tab = 'mechanics' | 'codex' | 'pve' | 'pvp' | 'roster';
+type E7Tab = 'mechanics' | 'codex' | 'pve' | 'pvp' | 'roster' | 'gear' | 'sequencer';
 
 interface Props {
   heroes: EpicSevenHero[];
@@ -44,6 +55,14 @@ interface Props {
   onNotify: (msg: string) => void;
 }
 
+function resolveHeroEnName(heroName: string): string {
+  const clean = heroName.replace('（範本）', '').trim();
+  const hit = EPIC_SEVEN_SKILL_CODEX.find(
+    (h) => h.name === clean || h.enName.toLowerCase() === clean.toLowerCase()
+  );
+  return hit?.enName ?? '';
+}
+
 export function EpicSevenView({
   heroes,
   gear,
@@ -59,6 +78,12 @@ export function EpicSevenView({
 }: Props) {
   const [tab, setTab] = useState<E7Tab>('mechanics');
   const [codexFocusName, setCodexFocusName] = useState<string | null>(null);
+  const [sequencerNames, setSequencerNames] = useState<string[] | undefined>(undefined);
+
+  // Roster filters
+  const [rosterElemFilter, setRosterElemFilter] = useState<string>('ALL');
+  const [rosterFocusFilter, setRosterFocusFilter] = useState<string>('ALL');
+  const [rosterClassFilter, setRosterClassFilter] = useState<string>('ALL');
 
   // Damage Calculator state
   const [dmgInput, setDmgInput] = useState<E7DamageInput>({
@@ -113,6 +138,7 @@ export function EpicSevenView({
   const [heroName, setHeroName] = useState('');
   const [heroElem, setHeroElem] = useState<EpicSevenHero['element']>('黑暗');
   const [heroFocus, setHeroFocus] = useState<EpicSevenHero['focus']>('PvP');
+  const [heroImprint, setHeroImprint] = useState<ImprintGrade>('B');
   const [heroSets, setHeroSets] = useState('破滅 + 免疫');
   const [heroSpd, setHeroSpd] = useState(215);
   const [editingHeroId, setEditingHeroId] = useState<string | null>(null);
@@ -122,10 +148,41 @@ export function EpicSevenView({
   const effOut = useMemo(() => calculateE7EffEr(effStat, erStat, 100), [effStat, erStat]);
   const gsOut = useMemo(() => calculateE7GearScore(gsDraft), [gsDraft]);
   const ownedNames = useMemo(() => new Set(heroes.map((h) => h.name)), [heroes]);
+  const ownedImprints = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const h of heroes) {
+      map[h.name] = h.imprint;
+      map[h.name.replace('（範本）', '').trim()] = h.imprint;
+    }
+    return map;
+  }, [heroes]);
+
+  const filteredHeroes = useMemo(
+    () =>
+      heroes.filter((h) => {
+        if (rosterElemFilter !== 'ALL' && h.element !== rosterElemFilter) return false;
+        if (rosterFocusFilter !== 'ALL' && h.focus !== rosterFocusFilter) return false;
+        if (rosterClassFilter !== 'ALL' && !h.className.startsWith(rosterClassFilter)) return false;
+        return true;
+      }),
+    [heroes, rosterElemFilter, rosterFocusFilter, rosterClassFilter]
+  );
+
   const e7CustomCount = useMemo(
     () => customCodex.filter((c) => c.gameId === 'epic-seven').length,
     [customCodex]
   );
+
+  const openCodexFor = (name: string) => {
+    setCodexFocusName(name);
+    setTab('codex');
+  };
+
+  const sendToSequencer = (names: string[]) => {
+    setSequencerNames(names);
+    setTab('sequencer');
+    onNotify(`已將「${names.join('、')}」送入第七史詩速度排軸器！`);
+  };
 
   const applyPreset = (presetId: string) => {
     const p = E7_SKILL_PRESETS.find((x) => x.id === presetId);
@@ -151,12 +208,13 @@ export function EpicSevenView({
       name: heroName,
       element: heroElem,
       focus: heroFocus,
+      imprint: heroImprint,
       sets: heroSets,
       spd: heroSpd,
       note: '手動登錄英雄',
     });
     setHeroName('');
-    onNotify(`已新增第七史詩英雄：${heroName}`);
+    onNotify(`已新增第七史詩英雄：${heroName}（刻印 ${heroImprint}）`);
   };
 
   const handleSaveGearFromCalc = () => {
@@ -175,7 +233,7 @@ export function EpicSevenView({
           onClick={() => setTab('mechanics')}
         >
           <CalculatorIcon size={16} />
-          傷害、亂速、抗性與裝備評分
+          傷害與亂速圖表
         </button>
         <button
           type="button"
@@ -185,7 +243,7 @@ export function EpicSevenView({
           onClick={() => setTab('codex')}
         >
           <BookCodexIcon size={16} />
-          全 {EPIC_SEVEN_SKILL_CODEX.length + e7CustomCount} 位英雄圖鑑（含未持有）
+          全 {EPIC_SEVEN_SKILL_CODEX.length + e7CustomCount} 位圖鑑＆E~SSS刻印
         </button>
         <button
           type="button"
@@ -195,7 +253,7 @@ export function EpicSevenView({
           onClick={() => setTab('pve')}
         >
           <LayersIcon size={16} />
-          PvE｜異界、討伐與龜裂
+          PvE 動態配隊
         </button>
         <button
           type="button"
@@ -205,7 +263,7 @@ export function EpicSevenView({
           onClick={() => setTab('pvp')}
         >
           <CrossedSwordsIcon size={16} />
-          PvP｜RTA、競技場與團戰
+          PvP RTA／團戰配隊
         </button>
         <button
           type="button"
@@ -215,7 +273,27 @@ export function EpicSevenView({
           onClick={() => setTab('roster')}
         >
           <UsersRosterIcon size={16} />
-          英雄池 ({heroes.length}) 與裝備庫 ({gear.length})
+          我的英雄池 ({heroes.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'gear'}
+          className="tab-btn"
+          onClick={() => setTab('gear')}
+        >
+          <WrenchGearIcon size={16} />
+          裝備庫 ({gear.length}) 與配裝器
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'sequencer'}
+          className="tab-btn"
+          onClick={() => setTab('sequencer')}
+        >
+          <TimelineClockIcon size={16} />
+          速度排軸器
         </button>
       </div>
 
@@ -224,6 +302,7 @@ export function EpicSevenView({
           key={codexFocusName ?? 'default'}
           initialSelectedName={codexFocusName}
           ownedNames={ownedNames}
+          ownedImprints={ownedImprints}
           customEntries={customCodex}
           onMarkOwned={(entry) => {
             const focus: EpicSevenHero['focus'] =
@@ -237,6 +316,7 @@ export function EpicSevenView({
               element: entry.element,
               className: entry.heroClass,
               focus,
+              imprint: 'B',
               artifact: entry.eeOrArtifact.slice(0, 44),
               sets: entry.fribbels2026Build.slice(0, 44),
               note: `自圖鑑一鍵納編（${entry.enName}）`,
@@ -482,6 +562,14 @@ export function EpicSevenView({
                   目前速差：{speedOut.speedGap} ｜ 絕對安全門檻：{speedOut.safeMinFastSpeed} 速
                 </span>
               </div>
+
+              <SpeedRngRangeChart
+                title="±5% 開場亂速重疊區間圖"
+                units={[
+                  { name: '我方先手', speed: fastSpd, isEnemy: false },
+                  { name: '對手／二速', speed: slowSpd, isEnemy: true },
+                ]}
+              />
             </section>
 
             <section className="card">
@@ -533,313 +621,419 @@ export function EpicSevenView({
       )}
 
       {tab === 'pve' && (
-        <section className="card">
-          <div className="card-header">
-            <div>
-              <h2 className="card-title">PvE｜2026 裝備產線優先序（異界之隙、討伐地獄、龜裂與星座）</h2>
-              <p className="card-desc">
-                已依 2026 版本現況更新，淘汰過時「龍13舊階」用語與舊聖域配置，嚴格與 PvP 裝分流。
-              </p>
-            </div>
-            <span className="badge badge-ok">PvE 專屬｜2026 環境校準</span>
-          </div>
-
-          <div className="grid-2">
-            {E7_PVE_MODULES.map((mod) => (
-              <article key={mod.mode} className="stat-box" style={{ gap: '8px' }}>
-                <strong style={{ fontSize: '15px' }}>{mod.mode}</strong>
-                <span className="badge badge-accent" style={{ whiteSpace: 'normal' }}>
-                  門檻：{mod.threshold}
-                </span>
-                <div style={{ fontSize: '13px' }}>
-                  <strong>核心編隊：</strong> {mod.coreTeam}
-                </div>
-                <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-secondary)' }}>
-                  {mod.keyNotes}
-                </p>
-              </article>
-            ))}
-          </div>
-
-          <div className="callout">
-            <strong>2026 裝備強化與套裝鐵律：</strong>
-            210 速以下暴擊輸出角全面優先<strong>破滅套</strong>（收益高於速度套約 0.6 組兩件套）；主產優先序為「速度 → 破滅 → 生命 → 免疫」；防禦力 1,500 為高 CP 起點、2,000~2,100 後轉堆生命；+0 紅裝 27 分起跳、+9 達 55 分續衝。
-          </div>
-        </section>
-      )}
-
-      {tab === 'pvp' && (
-        <section className="card">
-          <div className="card-header">
-            <div>
-              <h2 className="card-title">PvP｜RTA 世界競技場、一般競技場與騎士團戰（GVG）</h2>
-              <p className="card-desc">
-                與 PvE 嚴格分流：涵蓋赫爾賽蒂（Harsetti）鎖速生態、核爆亂速門檻、標準陣地血防線與每 8 週平衡改動檢核。
-              </p>
-            </div>
-            <span className="badge badge-danger">PvP 獨立體系</span>
-          </div>
-
-          <div className="grid-3">
-            {E7_PVP_ARCHETYPES.map((arch) => (
-              <article key={arch.style} className="stat-box" style={{ gap: '10px' }}>
-                <span className="badge badge-accent">{arch.tag}</span>
-                <strong style={{ fontSize: '15px' }}>{arch.style}</strong>
-                <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-secondary)' }}>
-                  <strong>運作邏輯：</strong> {arch.coreLogic}
-                </p>
-                <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-secondary)' }}>
-                  <strong>反制與 BP 對策：</strong> {arch.counters}
-                </p>
-                <div className="callout" style={{ padding: '8px 10px', fontSize: '12px' }}>
-                  <strong>配裝重點：</strong> {arch.gearFocus}
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {tab === 'roster' && (
         <>
-          <FribbelsImportPanel
-            fixedGameId="epic-seven"
-            onApplyImport={onApplyFribbelsImport}
-            onExportGameJson={onExportSingleGameJson}
-            onNotify={onNotify}
+          <DynamicTeamBuilder
+            gameId="epic-seven"
+            mode="pve"
+            e7Heroes={heroes}
+            onOpenCodex={openCodexFor}
+            onSendToSequencer={sendToSequencer}
           />
           <section className="card">
             <div className="card-header">
               <div>
-                <h2 className="card-title">我的第七史詩英雄池與神器配置（定期更新管理）</h2>
+                <h2 className="card-title">PvE｜2026 裝備產線優先序（異界之隙、討伐地獄、龜裂與星座）</h2>
                 <p className="card-desc">
-                  支援新增你持有的英雄、標記 PvE／PvP 用途、編輯速度／暴傷／命中抗性面板與神器。
+                  已依 2026 版本現況更新，淘汰過時「龍13舊階」用語與舊聖域配置，嚴格與 PvP 裝分流。
                 </p>
               </div>
+              <span className="badge badge-ok">PvE 專屬｜2026 環境校準</span>
             </div>
 
-            <form
-              onSubmit={handleCreateHero}
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
-                gap: '10px',
-                padding: '12px',
-                background: 'var(--bg-elevated)',
-                borderRadius: '10px',
-              }}
-            >
-              <div className="field">
-                <label htmlFor="e7-new-hero">英雄名稱</label>
-                <input
-                  id="e7-new-hero"
-                  className="input"
-                  placeholder="例：支配者莉莉亞斯"
-                  value={heroName}
-                  onChange={(e) => setHeroName(e.target.value)}
-                />
-              </div>
-              <div className="field">
-                <label htmlFor="e7-new-elem">屬性</label>
-                <select
-                  id="e7-new-elem"
-                  className="select"
-                  value={heroElem}
-                  onChange={(e) => setHeroElem(e.target.value as EpicSevenHero['element'])}
-                >
-                  <option value="火焰">火焰</option>
-                  <option value="寒氣">寒氣</option>
-                  <option value="自然">自然</option>
-                  <option value="光明">光明</option>
-                  <option value="黑暗">黑暗</option>
-                </select>
-              </div>
-              <div className="field">
-                <label htmlFor="e7-new-focus">用途分流</label>
-                <select
-                  id="e7-new-focus"
-                  className="select"
-                  value={heroFocus}
-                  onChange={(e) => setHeroFocus(e.target.value as EpicSevenHero['focus'])}
-                >
-                  <option value="PvE">PvE 專用</option>
-                  <option value="PvP">PvP 專用</option>
-                  <option value="雙棲">PvE / PvP 雙棲</option>
-                </select>
-              </div>
-              <div className="field">
-                <label htmlFor="e7-new-sets">套裝組合</label>
-                <input
-                  id="e7-new-sets"
-                  className="input"
-                  value={heroSets}
-                  onChange={(e) => setHeroSets(e.target.value)}
-                />
-              </div>
-              <div className="field">
-                <label htmlFor="e7-new-spd">面板速度</label>
-                <input
-                  id="e7-new-spd"
-                  className="input mono"
-                  type="number"
-                  value={heroSpd}
-                  onChange={(e) => setHeroSpd(Number(e.target.value) || 100)}
-                />
-              </div>
-              <div className="field" style={{ justifyContent: 'flex-end' }}>
-                <button type="submit" className="btn btn-primary">
-                  新增英雄
-                </button>
-              </div>
-            </form>
+            <div className="grid-2">
+              {E7_PVE_MODULES.map((mod) => (
+                <article key={mod.mode} className="stat-box" style={{ gap: '8px' }}>
+                  <strong style={{ fontSize: '15px' }}>{mod.mode}</strong>
+                  <span className="badge badge-accent" style={{ whiteSpace: 'normal' }}>
+                    門檻：{mod.threshold}
+                  </span>
+                  <div style={{ fontSize: '13px' }}>
+                    <strong>核心編隊：</strong> {mod.coreTeam}
+                  </div>
+                  <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-secondary)' }}>
+                    {mod.keyNotes}
+                  </p>
+                </article>
+              ))}
+            </div>
 
-            <div className="table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>英雄／屬性</th>
-                    <th>分流</th>
-                    <th>神器與套裝</th>
-                    <th>關鍵面板（攻／血／速／爆傷／命抗）</th>
-                    <th>操作</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {heroes.map((h) => {
-                    const isEd = editingHeroId === h.id;
-                    return (
-                      <tr key={h.id}>
-                        <td>
-                          <strong>{h.name}</strong>
-                          <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                            {h.element} · {h.className} · 陣型 {h.imprint}
-                          </div>
-                        </td>
-                        <td>
-                          <span
-                            className={`badge ${
-                              h.focus === 'PvP'
-                                ? 'badge-danger'
-                                : h.focus === 'PvE'
-                                  ? 'badge-ok'
-                                  : 'badge-info'
-                            }`}
-                          >
-                            {h.focus}
-                          </span>
-                        </td>
-                        <td>
-                          {isEd ? (
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                              <input
-                                aria-label={`${h.name} 神器`}
-                                className="input"
-                                value={h.artifact}
-                                onChange={(e) => onUpdateHero(h.id, { artifact: e.target.value })}
-                              />
-                              <input
-                                aria-label={`${h.name} 套裝`}
-                                className="input"
-                                value={h.sets}
-                                onChange={(e) => onUpdateHero(h.id, { sets: e.target.value })}
-                              />
-                            </div>
-                          ) : (
-                            <>
-                              <div style={{ fontSize: '13px' }}>{h.artifact}</div>
-                              <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                                {h.sets}
-                              </div>
-                            </>
-                          )}
-                        </td>
-                        <td className="mono" style={{ fontSize: '12px' }}>
-                          {isEd ? (
-                            <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
-                              <input
-                                aria-label={`${h.name} 速度`}
-                                className="input mono"
-                                style={{ width: '74px' }}
-                                type="number"
-                                value={h.spd}
-                                onChange={(e) =>
-                                  onUpdateHero(h.id, { spd: Number(e.target.value) || 100 })
-                                }
-                              />
-                              <input
-                                aria-label={`${h.name} 暴傷`}
-                                className="input mono"
-                                style={{ width: '74px' }}
-                                type="number"
-                                value={h.critDmg}
-                                onChange={(e) =>
-                                  onUpdateHero(h.id, { critDmg: Number(e.target.value) || 150 })
-                                }
-                              />
-                            </div>
-                          ) : (
-                            <>
-                              <div>
-                                攻 {h.atk} ｜ 血 {h.hp} ｜ 速 <strong>{h.spd}</strong>
-                              </div>
-                              <div style={{ color: 'var(--text-muted)' }}>
-                                暴 {h.critRate}% / 傷 {h.critDmg}% ｜ 命 {h.eff}% / 抗 {h.er}%
-                              </div>
-                            </>
-                          )}
-                        </td>
-                        <td>
-                          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                            <button
-                              type="button"
-                              className="btn btn-sm"
-                              onClick={() => {
-                                setCodexFocusName(h.name);
-                                setTab('codex');
-                              }}
-                            >
-                              技能
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-sm"
-                              onClick={() => {
-                                if (isEd) {
-                                  setEditingHeroId(null);
-                                  onNotify(`已更新英雄「${h.name}」配置`);
-                                } else {
-                                  setEditingHeroId(h.id);
-                                }
-                              }}
-                            >
-                              {isEd ? '完成' : '編輯'}
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-sm btn-danger"
-                              onClick={() => {
-                                onRemoveHero(h.id);
-                                onNotify(`已移除英雄「${h.name}」`);
-                              }}
-                            >
-                              刪除
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+            <div className="callout">
+              <strong>2026 裝備強化與套裝鐵律：</strong>
+              210 速以下暴擊輸出角全面優先<strong>破滅套</strong>（收益高於速度套約 0.6 組兩件套）；主產優先序為「速度 → 破滅 → 生命 → 免疫」；防禦力 1,500 為高 CP 起點、2,000~2,100 後轉堆生命；+0 紅裝 27 分起跳、+9 達 55 分續衝。
             </div>
           </section>
+        </>
+      )}
+
+      {tab === 'pvp' && (
+        <>
+          <DynamicTeamBuilder
+            gameId="epic-seven"
+            mode="pvp"
+            e7Heroes={heroes}
+            onOpenCodex={openCodexFor}
+            onSendToSequencer={sendToSequencer}
+          />
+          <section className="card">
+            <div className="card-header">
+              <div>
+                <h2 className="card-title">PvP｜RTA 世界競技場、一般競技場與騎士團戰（GVG）</h2>
+                <p className="card-desc">
+                  與 PvE 嚴格分流：涵蓋赫爾賽蒂（Harsetti）鎖速生態、核爆亂速門檻、標準陣地血防線與每 8 週平衡改動檢核。
+                </p>
+              </div>
+              <span className="badge badge-danger">PvP 獨立體系</span>
+            </div>
+
+            <div className="grid-3">
+              {E7_PVP_ARCHETYPES.map((arch) => (
+                <article key={arch.style} className="stat-box" style={{ gap: '10px' }}>
+                  <span className="badge badge-accent">{arch.tag}</span>
+                  <strong style={{ fontSize: '15px' }}>{arch.style}</strong>
+                  <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-secondary)' }}>
+                    <strong>運作邏輯：</strong> {arch.coreLogic}
+                  </p>
+                  <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-secondary)' }}>
+                    <strong>反制與 BP 對策：</strong> {arch.counters}
+                  </p>
+                  <div className="callout" style={{ padding: '8px 10px', fontSize: '12px' }}>
+                    <strong>配裝重點：</strong> {arch.gearFocus}
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+        </>
+      )}
+
+      {tab === 'roster' && (
+        <section className="card">
+          <div className="card-header">
+            <div>
+              <h2 className="card-title">我的第七史詩英雄池與 E～SSS 記憶刻印管理（與裝備配裝分頁獨立）</h2>
+              <p className="card-desc">
+                管理持有英雄、用途分流與 E～SSS 記憶刻印集中數值；六件套裝備庫、配裝器與 Fribbels JSON 匯入已分離至【裝備庫與配裝器】分頁。
+              </p>
+            </div>
+            <button
+              type="button"
+              className="btn btn-sm btn-primary"
+              onClick={() => setTab('gear')}
+            >
+              前往獨立裝備庫與配裝器 →
+            </button>
+          </div>
+
+          <div className="codex-filter-bar">
+            <div className="codex-filter-group">
+              <span className="codex-filter-label">分流／屬性</span>
+              {(['ALL', 'PvE', 'PvP', '雙棲'] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  className={`chip ${rosterFocusFilter === f ? 'active' : ''}`}
+                  onClick={() => setRosterFocusFilter(f)}
+                >
+                  {f === 'ALL' ? `全部 (${heroes.length})` : f}
+                </button>
+              ))}
+              {(['ALL', '火焰', '寒氣', '自然', '光明', '黑暗'] as const).map((el) => (
+                <button
+                  key={el}
+                  type="button"
+                  className={`chip ${rosterElemFilter === el ? 'active' : ''}`}
+                  onClick={() => setRosterElemFilter(el)}
+                >
+                  {el === 'ALL' ? '全屬性' : el}
+                </button>
+              ))}
+            </div>
+            <div className="codex-filter-group">
+              <span className="codex-filter-label">職業篩選</span>
+              {(['ALL', '戰士', '騎士', '射手', '魔導士', '精靈師', '盜賊'] as const).map((cls) => (
+                <button
+                  key={cls}
+                  type="button"
+                  className={`chip ${rosterClassFilter === cls ? 'active' : ''}`}
+                  onClick={() => setRosterClassFilter(cls)}
+                >
+                  {cls === 'ALL' ? '全職業' : cls}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <form
+            onSubmit={handleCreateHero}
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))',
+              gap: '10px',
+              padding: '12px',
+              background: 'var(--bg-elevated)',
+              borderRadius: '10px',
+            }}
+          >
+            <div className="field">
+              <label htmlFor="e7-new-hero">英雄名稱</label>
+              <input
+                id="e7-new-hero"
+                className="input"
+                placeholder="例：支配者莉莉亞斯"
+                value={heroName}
+                onChange={(e) => setHeroName(e.target.value)}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="e7-new-elem">屬性</label>
+              <select
+                id="e7-new-elem"
+                className="select"
+                value={heroElem}
+                onChange={(e) => setHeroElem(e.target.value as EpicSevenHero['element'])}
+              >
+                <option value="火焰">火焰</option>
+                <option value="寒氣">寒氣</option>
+                <option value="自然">自然</option>
+                <option value="光明">光明</option>
+                <option value="黑暗">黑暗</option>
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="e7-new-focus">用途分流</label>
+              <select
+                id="e7-new-focus"
+                className="select"
+                value={heroFocus}
+                onChange={(e) => setHeroFocus(e.target.value as EpicSevenHero['focus'])}
+              >
+                <option value="PvE">PvE 專用</option>
+                <option value="PvP">PvP 專用</option>
+                <option value="雙棲">PvE / PvP 雙棲</option>
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="e7-new-imprint">陣型刻印 (E~SSS)</label>
+              <select
+                id="e7-new-imprint"
+                className="select mono"
+                value={heroImprint}
+                onChange={(e) => setHeroImprint(e.target.value as ImprintGrade)}
+              >
+                {IMPRINT_GRADES.map((g) => (
+                  <option key={g} value={g}>
+                    {g}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="e7-new-sets">套裝組合</label>
+              <input
+                id="e7-new-sets"
+                className="input"
+                value={heroSets}
+                onChange={(e) => setHeroSets(e.target.value)}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="e7-new-spd">面板速度</label>
+              <input
+                id="e7-new-spd"
+                className="input mono"
+                type="number"
+                value={heroSpd}
+                onChange={(e) => setHeroSpd(Number(e.target.value) || 100)}
+              />
+            </div>
+            <div className="field" style={{ justifyContent: 'flex-end' }}>
+              <button type="submit" className="btn btn-primary">
+                新增英雄
+              </button>
+            </div>
+          </form>
+
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>英雄／屬性</th>
+                  <th>陣型刻印 (E～SSS)</th>
+                  <th>分流</th>
+                  <th>神器與套裝</th>
+                  <th>關鍵面板（攻／血／速／爆傷／命抗）</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredHeroes.map((h) => {
+                  const isEd = editingHeroId === h.id;
+                  const enName = resolveHeroEnName(h.name);
+                  const impDelta = computeImprintDelta(enName, h.imprint);
+                  return (
+                    <tr key={h.id}>
+                      <td>
+                        <strong>{h.name}</strong>
+                        <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                          {h.element} · {h.className}
+                        </div>
+                      </td>
+                      <td>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                          <select
+                            aria-label={`${h.name} 陣型刻印`}
+                            className="select mono"
+                            style={{ width: '92px', padding: '4px 8px', fontSize: '12px' }}
+                            value={IMPRINT_GRADES.includes(h.imprint as ImprintGrade) ? h.imprint : '無'}
+                            onChange={(e) => {
+                              onUpdateHero(h.id, { imprint: e.target.value });
+                              onNotify(`已更新「${h.name}」記憶刻印為 ${e.target.value}`);
+                            }}
+                          >
+                            {IMPRINT_GRADES.map((g) => (
+                              <option key={g} value={g}>
+                                {g}
+                              </option>
+                            ))}
+                          </select>
+                          <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                            {impDelta.summary}
+                          </span>
+                        </div>
+                      </td>
+                      <td>
+                        <span
+                          className={`badge ${
+                            h.focus === 'PvP'
+                              ? 'badge-danger'
+                              : h.focus === 'PvE'
+                                ? 'badge-ok'
+                                : 'badge-info'
+                          }`}
+                        >
+                          {h.focus}
+                        </span>
+                      </td>
+                      <td>
+                        {isEd ? (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                            <input
+                              aria-label={`${h.name} 神器`}
+                              className="input"
+                              value={h.artifact}
+                              onChange={(e) => onUpdateHero(h.id, { artifact: e.target.value })}
+                            />
+                            <input
+                              aria-label={`${h.name} 套裝`}
+                              className="input"
+                              value={h.sets}
+                              onChange={(e) => onUpdateHero(h.id, { sets: e.target.value })}
+                            />
+                          </div>
+                        ) : (
+                          <>
+                            <div style={{ fontSize: '13px' }}>{h.artifact}</div>
+                            <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                              {h.sets}
+                            </div>
+                          </>
+                        )}
+                      </td>
+                      <td className="mono" style={{ fontSize: '12px' }}>
+                        {isEd ? (
+                          <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                            <input
+                              aria-label={`${h.name} 速度`}
+                              className="input mono"
+                              style={{ width: '74px' }}
+                              type="number"
+                              value={h.spd}
+                              onChange={(e) =>
+                                onUpdateHero(h.id, { spd: Number(e.target.value) || 100 })
+                              }
+                            />
+                            <input
+                              aria-label={`${h.name} 暴傷`}
+                              className="input mono"
+                              style={{ width: '74px' }}
+                              type="number"
+                              value={h.critDmg}
+                              onChange={(e) =>
+                                onUpdateHero(h.id, { critDmg: Number(e.target.value) || 150 })
+                              }
+                            />
+                          </div>
+                        ) : (
+                          <>
+                            <div>
+                              攻 {h.atk} ｜ 血 {h.hp} ｜ 速 <strong>{h.spd}</strong>
+                            </div>
+                            <div style={{ color: 'var(--text-muted)' }}>
+                              暴 {h.critRate}% / 傷 {h.critDmg}% ｜ 命 {h.eff}% / 抗 {h.er}%
+                            </div>
+                          </>
+                        )}
+                      </td>
+                      <td>
+                        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={() => openCodexFor(h.name)}
+                          >
+                            技能＆刻印
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={() => {
+                              if (isEd) {
+                                setEditingHeroId(null);
+                                onNotify(`已更新英雄「${h.name}」配置`);
+                              } else {
+                                setEditingHeroId(h.id);
+                              }
+                            }}
+                          >
+                            {isEd ? '完成' : '編輯'}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-danger"
+                            onClick={() => {
+                              onRemoveHero(h.id);
+                              onNotify(`已移除英雄「${h.name}」`);
+                            }}
+                          >
+                            刪除
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {tab === 'gear' && (
+        <>
+          <GearBuilderPanel
+            gameId="epic-seven"
+            e7Heroes={heroes}
+            e7Gear={gear}
+            onUpdateEpicSevenHero={onUpdateHero}
+            onNotify={onNotify}
+          />
 
           <section className="card">
             <div className="card-header">
               <div>
                 <h2 className="card-title">六件套裝備庫＆即時裝備評分（GS / ES 篩選器）</h2>
                 <p className="card-desc">
-                  輸入裝備副屬性立即計算 Gear Score 與預估遊戲內裝備分數（ES），一鍵存入個人裝備庫。
+                  輸入裝備副屬性立即計算 Gear Score 與預估遊戲內裝備分數（ES），一鍵存入個人裝備庫供上方配裝器取用。
                 </p>
               </div>
               <span className="badge badge-accent">
@@ -1039,8 +1233,25 @@ export function EpicSevenView({
               </table>
             </div>
           </section>
+
+          <FribbelsImportPanel
+            fixedGameId="epic-seven"
+            onApplyImport={onApplyFribbelsImport}
+            onExportGameJson={onExportSingleGameJson}
+            onNotify={onNotify}
+          />
         </>
+      )}
+
+      {tab === 'sequencer' && (
+        <TimelineSequencer
+          key={(sequencerNames ?? []).join('|') || 'default'}
+          gameId="epic-seven"
+          initialNames={sequencerNames}
+          e7Heroes={heroes}
+        />
       )}
     </div>
   );
 }
+

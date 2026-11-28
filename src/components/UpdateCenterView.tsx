@@ -7,6 +7,7 @@ import { computeScheduleStatus } from '../engines/scheduleEngine';
 import { validateSafeExternalUrl } from '../security/sanitize';
 import type { CustomCodexCharacter, GameId, PatchOverride } from '../security/schema';
 import type { TacticsDesktopRuntimeInfo } from '../types/desktop';
+import { DonutCoverageChart } from './DataCharts';
 import { CalendarSyncIcon, ExternalLinkIcon, SecurityShieldIcon } from './Icons';
 
 interface Props {
@@ -203,27 +204,27 @@ export function UpdateCenterView({
         </div>
 
         <div className="grid-3">
-          <div className="stat-box">
-            <span className="stat-label">星之拯救者（Star Savior）</span>
-            <span className="stat-value mono">{ssTotal} 名 SSR</span>
-            <span className="stat-sub">
-              已持有 {ownedCounts.starSavior} ｜ 未持有 {Math.max(0, ssTotal - ownedCounts.starSavior)} ｜ 動態新增 {ssCustom}
-            </span>
-          </div>
-          <div className="stat-box">
-            <span className="stat-label">雷索納斯（台服）</span>
-            <span className="stat-value mono">{resTotal} 名乘員</span>
-            <span className="stat-sub">
-              已持有 {ownedCounts.resonance} ｜ 未持有 {Math.max(0, resTotal - ownedCounts.resonance)} ｜ 動態新增 {resCustom}
-            </span>
-          </div>
-          <div className="stat-box">
-            <span className="stat-label">第七史詩（Epic Seven）</span>
-            <span className="stat-value mono">{e7Total} 位核心英雄</span>
-            <span className="stat-sub">
-              已納編 {ownedCounts.epicSeven} ｜ 圖鑑反制＆未持有 {Math.max(0, e7Total - ownedCounts.epicSeven)} ｜ 動態新增 {e7Custom}
-            </span>
-          </div>
+          <DonutCoverageChart
+            title="星之拯救者（Star Savior）"
+            owned={ownedCounts.starSavior}
+            total={ssTotal}
+            accent="var(--accent-star)"
+            subLabel={`未持有 ${Math.max(0, ssTotal - ownedCounts.starSavior)} ｜ 動態新增 ${ssCustom}`}
+          />
+          <DonutCoverageChart
+            title="雷索納斯（台服）"
+            owned={ownedCounts.resonance}
+            total={resTotal}
+            accent="var(--accent-res)"
+            subLabel={`未持有 ${Math.max(0, resTotal - ownedCounts.resonance)} ｜ 動態新增 ${resCustom}`}
+          />
+          <DonutCoverageChart
+            title="第七史詩（Epic Seven）"
+            owned={ownedCounts.epicSeven}
+            total={e7Total}
+            accent="var(--accent-e7)"
+            subLabel={`未持有＆反制 ${Math.max(0, e7Total - ownedCounts.epicSeven)} ｜ 動態新增 ${e7Custom}`}
+          />
         </div>
       </section>
 
