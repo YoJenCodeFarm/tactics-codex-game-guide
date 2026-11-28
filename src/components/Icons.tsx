@@ -177,4 +177,16 @@ export function TimelineClockIcon({ size = 16, ...props }: IconProps) {
   );
 }
 
+export function FolderSearchIcon({ size = 18, ...props }: IconProps) {
+  return (
+    <svg {...baseProps(size)} {...props}>
+      <path d="M3 7a2 2 0 0 1 2-2h4.2l2 2H19a2 2 0 0 1 2 2v2.5" />
+      <path d="M3 7v10a2 2 0 0 0 2 2h6.5" />
+      <circle cx="16.5" cy="16.5" r="3" />
+      <path d="M20.5 20.5L18.7 18.7" />
+    </svg>
+  );
+}
+
+
 

@@ -3,6 +3,7 @@ import { AskAdvisorView } from './components/AskAdvisorView';
 import { EpicSevenView } from './components/EpicSevenView';
 import {
   CalendarSyncIcon,
+  FolderSearchIcon,
   MessageAskIcon,
   SecurityShieldIcon,
   StarEmblemIcon,
@@ -10,6 +11,7 @@ import {
   SwordShieldIcon,
   TrainCardIcon,
 } from './components/Icons';
+import { LocalJsonExplorer } from './components/LocalJsonExplorer';
 import { ResonanceView } from './components/ResonanceView';
 import { SecurityAuditView } from './components/SecurityAuditView';
 import { StarSaviorView } from './components/StarSaviorView';
@@ -19,7 +21,7 @@ import { computeScheduleStatus } from './engines/scheduleEngine';
 import type { GameId } from './security/schema';
 import { useAccountStore } from './state/useAccountStore';
 
-type ActiveRoute = GameId | 'advisor' | 'updates' | 'security';
+type ActiveRoute = GameId | 'advisor' | 'local-json' | 'updates' | 'security';
 
 export default function App() {
   const [route, setRoute] = useState<ActiveRoute>('star-savior');
@@ -73,6 +75,10 @@ export default function App() {
     return bridge.onMenuAction((action) => {
       if (action === 'open-updates') {
         setRoute('updates');
+        return;
+      }
+      if (action === 'open-local-json') {
+        setRoute('local-json');
         return;
       }
       if (action === 'export-backup') {
@@ -132,6 +138,11 @@ export default function App() {
           title: '互動戰術詢問室',
           sub: '持有角動態配隊 × 556 圖鑑問答 × Antigravity 提問包',
         };
+      case 'local-json':
+        return {
+          title: '本機遊戲資料夾 JSON 查詢',
+          sub: '唯讀掃描本機 .json × 跨檔關鍵字查詢 × 一鍵安全匯入',
+        };
       case 'updates':
         return {
           title: '版本更新排程中心',
@@ -154,7 +165,7 @@ export default function App() {
           </div>
           <div>
             <div className="brand-title">星軌攻略中樞</div>
-            <div className="brand-subtitle">Tactics Codex v1.2 · 繁中</div>
+            <div className="brand-subtitle">Tactics Codex v1.3 · 繁中</div>
           </div>
         </div>
 
@@ -209,8 +220,21 @@ export default function App() {
         </div>
 
         <div>
-          <div className="nav-section-label">戰術詢問與系統維護</div>
+          <div className="nav-section-label">本機查詢、詢問與維護</div>
           <nav className="nav-list">
+            <button
+              type="button"
+              className="nav-item"
+              aria-current={route === 'local-json' ? 'page' : undefined}
+              onClick={() => setRoute('local-json')}
+            >
+              <FolderSearchIcon size={17} />
+              <div className="nav-item-meta">
+                <span className="nav-item-name">本機 JSON 查詢</span>
+                <span className="nav-item-ver">掃描遊戲／匯出資料夾 .json</span>
+              </div>
+            </button>
+
             <button
               type="button"
               className="nav-item"
@@ -274,6 +298,14 @@ export default function App() {
             <button
               type="button"
               className="btn btn-sm"
+              onClick={() => setRoute('local-json')}
+            >
+              <FolderSearchIcon size={15} />
+              <span>查本機 JSON</span>
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
               onClick={() => setRoute('advisor')}
             >
               <MessageAskIcon size={15} />
@@ -328,6 +360,14 @@ export default function App() {
               onRemoveGear={removeEpicSevenGear}
               onApplyFribbelsImport={applyFribbelsImport}
               onExportSingleGameJson={exportSingleGameJson}
+              onNotify={notify}
+            />
+          )}
+
+          {route === 'local-json' && (
+            <LocalJsonExplorer
+              onApplyFribbelsImport={applyFribbelsImport}
+              onImportFullBackup={importAccountJson}
               onNotify={notify}
             />
           )}
@@ -402,6 +442,15 @@ export default function App() {
         <button
           type="button"
           className="mobile-nav-btn"
+          aria-current={route === 'local-json' ? 'page' : undefined}
+          onClick={() => setRoute('local-json')}
+        >
+          <FolderSearchIcon size={18} />
+          <span>查檔</span>
+        </button>
+        <button
+          type="button"
+          className="mobile-nav-btn"
           aria-current={route === 'advisor' ? 'page' : undefined}
           onClick={() => setRoute('advisor')}
         >
@@ -416,15 +465,6 @@ export default function App() {
         >
           <CalendarSyncIcon size={18} />
           <span>更新</span>
-        </button>
-        <button
-          type="button"
-          className="mobile-nav-btn"
-          aria-current={route === 'security' ? 'page' : undefined}
-          onClick={() => setRoute('security')}
-        >
-          <SecurityShieldIcon size={18} />
-          <span>資安</span>
         </button>
       </nav>
 

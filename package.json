@@ -3,7 +3,7 @@
   "description": "星軌攻略中樞 · Tactics Codex — 星之拯救者／雷索納斯／第七史詩 全 556 角色策略攻略與資產管理桌面應用程式",
   "author": "Tactics Codex",
   "private": true,
-  "version": "1.2.0",
+  "version": "1.3.0",
   "type": "module",
   "main": "desktop/main.cjs",
   "scripts": {
